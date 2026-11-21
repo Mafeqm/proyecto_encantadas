@@ -1,0 +1,154 @@
+<div class="min-h-screen bg-[#FDFBF7] bg-slate-50 text-slate-700 font-sans relative overflow-hidden flex items-center justify-center p-4">
+
+  <!-- Manchas difuminadas de acuarela en lila/rosa pálido (Estética Cupertino / Floating Soft-UI) -->
+  <div class="pointer-events-none fixed -top-24 -left-24 w-96 h-96 rounded-full bg-purple-300 blur-3xl opacity-30"></div>
+  <div class="pointer-events-none fixed -bottom-28 -right-24 w-96 h-96 rounded-full bg-pink-200 blur-3xl opacity-30"></div>
+  <div class="pointer-events-none fixed top-1/3 right-1/4 w-72 h-72 rounded-full bg-teal-200 blur-3xl opacity-20"></div>
+
+  <!-- Tarjeta Glassmorphism Centrada -->
+  <main class="relative z-10 w-full max-w-md bg-white/60 backdrop-blur-md rounded-3xl p-8 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white/40 space-y-6">
+
+    <!-- Encabezado y Marca -->
+    <div class="text-center space-y-2">
+      <div class="w-14 h-14 rounded-2xl bg-gradient-to-tr from-purple-500/15 to-teal-400/15 border border-white/70 flex items-center justify-center mx-auto shadow-inner">
+        <lucide-icon
+          [img]="icons.Sparkles"
+          [strokeWidth]="iconStrokeWidth"
+          class="w-7 h-7 text-purple-500">
+        </lucide-icon>
+      </div>
+
+      <div>
+        <span class="text-xs font-semibold uppercase tracking-widest text-purple-400 block">
+          Acceso de Equipo
+        </span>
+        <h1 class="text-2xl font-semibold text-slate-800 tracking-tight mt-0.5">
+          Encantadas
+        </h1>
+        <p class="text-xs text-slate-400 mt-1">
+          Ingresa con tus credenciales de Administradora o Especialista
+        </p>
+      </div>
+    </div>
+
+    <!-- Badge sutil Rojo/Ámbar para errores de autenticación (401) -->
+    @if (errorMessage(); as msg) {
+      <div class="p-3.5 rounded-2xl bg-amber-50/90 border border-amber-300/70 flex items-start gap-2.5">
+        <lucide-icon
+          [img]="icons.AlertTriangle"
+          [strokeWidth]="iconStrokeWidth"
+          class="w-4 h-4 text-amber-500 shrink-0 mt-0.5">
+        </lucide-icon>
+        <p class="text-xs font-medium text-amber-800 leading-relaxed">
+          {{ msg }}
+        </p>
+      </div>
+    }
+
+    <!-- Formulario Reactivo -->
+    <form [formGroup]="loginForm" (ngSubmit)="onSubmit()" class="space-y-4" novalidate>
+
+      <!-- Campo Email o Usuario -->
+      <div>
+        <label for="emailInput" class="block text-xs font-semibold text-purple-500 mb-1.5 pl-1">
+          Correo o Usuario
+        </label>
+        <div class="relative">
+          <lucide-icon
+            [img]="icons.Mail"
+            [strokeWidth]="iconStrokeWidth"
+            class="w-4 h-4 text-purple-400 absolute left-4 top-1/2 -translate-y-1/2">
+          </lucide-icon>
+          <input
+            id="emailInput"
+            type="text"
+            formControlName="email"
+            autocomplete="username"
+            placeholder="admin@encantadas.com"
+            class="w-full pl-11 pr-4 py-3.5 rounded-2xl bg-white/55 border border-purple-100/80 text-sm text-slate-800 placeholder:text-slate-400 focus:bg-white/90 focus:outline-none focus:ring-2 focus:ring-teal-400 transition-all" />
+        </div>
+        @if (loginForm.controls.email.touched && loginForm.controls.email.invalid) {
+          <span class="block text-[11px] text-amber-600 font-medium mt-1 pl-1">
+            Ingresa un correo o nombre de usuario válido.
+          </span>
+        }
+      </div>
+
+      <!-- Campo Contraseña con botón de ojo (Lucide Eye / EyeOff) -->
+      <div>
+        <label for="passwordInput" class="block text-xs font-semibold text-purple-500 mb-1.5 pl-1">
+          Contraseña
+        </label>
+        <div class="relative">
+          <lucide-icon
+            [img]="icons.Lock"
+            [strokeWidth]="iconStrokeWidth"
+            class="w-4 h-4 text-purple-400 absolute left-4 top-1/2 -translate-y-1/2">
+          </lucide-icon>
+
+          <input
+            id="passwordInput"
+            [type]="showPassword() ? 'text' : 'password'"
+            formControlName="password"
+            autocomplete="current-password"
+            placeholder="••••••••"
+            class="w-full pl-11 pr-11 py-3.5 rounded-2xl bg-white/55 border border-purple-100/80 text-sm text-slate-800 placeholder:text-slate-400 focus:bg-white/90 focus:outline-none focus:ring-2 focus:ring-teal-400 transition-all" />
+
+          <button
+            type="button"
+            (click)="togglePasswordVisibility()"
+            [attr.aria-label]="showPassword() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+            class="absolute right-3.5 top-1/2 -translate-y-1/2 p-1.5 rounded-xl text-purple-400 hover:text-teal-500 transition-colors">
+            <lucide-icon
+              [img]="showPassword() ? icons.EyeOff : icons.Eye"
+              [strokeWidth]="iconStrokeWidth"
+              class="w-4 h-4">
+            </lucide-icon>
+          </button>
+        </div>
+        @if (loginForm.controls.password.touched && loginForm.controls.password.invalid) {
+          <span class="block text-[11px] text-amber-600 font-medium mt-1 pl-1">
+            La contraseña debe tener al menos 4 caracteres.
+          </span>
+        }
+      </div>
+
+      <!-- Botón CTA Ancho Completo en Turquesa (rounded-full) -->
+      <div class="pt-2">
+        <button
+          type="submit"
+          [disabled]="loading()"
+          class="w-full py-3.5 px-6 rounded-full bg-teal-400 hover:bg-teal-500 active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed
+                 text-white font-semibold text-sm shadow-[0_10px_25px_-5px_rgba(45,212,191,0.55)]
+                 flex items-center justify-center gap-2 transition-all duration-200">
+          @if (loading()) {
+            <span class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+            <span>Verificando acceso...</span>
+          } @else {
+            <span>Ingresar al Panel</span>
+            <lucide-icon
+              [img]="icons.ArrowRight"
+              [strokeWidth]="iconStrokeWidth"
+              class="w-4 h-4">
+            </lucide-icon>
+          }
+        </button>
+      </div>
+    </form>
+
+    <!-- Enlace de retorno a la vista pública de reservas -->
+    <div class="pt-3 border-t border-purple-100/60 text-center">
+      <a
+        routerLink="/"
+        class="inline-flex items-center gap-1.5 text-xs font-medium text-purple-400 hover:text-teal-500 transition-colors">
+        <lucide-icon
+          [img]="icons.ArrowLeft"
+          [strokeWidth]="iconStrokeWidth"
+          class="w-3.5 h-3.5">
+        </lucide-icon>
+        <span>Volver a reservas para clientas</span>
+      </a>
+    </div>
+
+  </main>
+</div>

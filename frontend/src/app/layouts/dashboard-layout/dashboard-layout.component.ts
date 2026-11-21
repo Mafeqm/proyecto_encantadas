@@ -5,6 +5,8 @@ import {
   LucideAngularModule,
   LayoutGrid,
   CalendarHeart,
+  CalendarOff,
+  TrendingUp,
   Users,
   Sparkles,
   UserCheck,
@@ -12,14 +14,18 @@ import {
   Menu,
   X,
   Plus,
-  LogOut
+  LogOut,
+  LucideIconData
 } from 'lucide-angular';
 import { UiStateService } from '../../core/services/ui-state.service';
+import { AuthService } from '../../core/auth/auth.service';
+import { UserRole } from '../../core/models/auth.model';
 
 export interface NavItem {
   label: string;
   route: string;
-  icon: any;
+  icon: LucideIconData;
+  roles: readonly UserRole[];
 }
 
 @Component({
@@ -34,11 +40,13 @@ export interface NavItem {
 })
 export class DashboardLayoutComponent {
   readonly uiState = inject(UiStateService);
+  readonly authService = inject(AuthService);
 
-  // Registro de íconos Lucide para el template
   readonly icons = {
     LayoutGrid,
     CalendarHeart,
+    CalendarOff,
+    TrendingUp,
     Users,
     Sparkles,
     UserCheck,
@@ -49,20 +57,81 @@ export class DashboardLayoutComponent {
     LogOut
   };
 
-  // Grosor de línea fino estilo Cupertino
   readonly iconStrokeWidth = 1.5;
 
-  // Menú de navegación principal
-  readonly navItems: NavItem[] = [
-    { label: 'Dashboard', route: '/dashboard', icon: LayoutGrid },
-    { label: 'Citas', route: '/citas', icon: CalendarHeart },
-    { label: 'Clientas', route: '/clientas', icon: Users },
-    { label: 'Servicios', route: '/servicios', icon: Sparkles },
-    { label: 'Equipo', route: '/equipo', icon: UserCheck },
+  private readonly allNavItems: readonly NavItem[] = [
+    {
+      label: 'Dashboard',
+      route: '/admin/dashboard',
+      icon: LayoutGrid,
+      roles: ['ADMIN']
+    },
+    {
+      label: 'Finanzas',
+      route: '/admin/finanzas',
+      icon: TrendingUp,
+      roles: ['ADMIN']
+    },
+    {
+      label: 'Bloqueos y Horarios',
+      route: '/admin/horarios',
+      icon: CalendarOff,
+      roles: ['ADMIN', 'ESTILISTA']
+    },
+    {
+      label: 'Citas',
+      route: '/admin/citas',
+      icon: CalendarHeart,
+      roles: ['ADMIN']
+    },
+    {
+      label: 'Clientas',
+      route: '/admin/clientas',
+      icon: Users,
+      roles: ['ADMIN']
+    },
+    {
+      label: 'Servicios',
+      route: '/admin/servicios',
+      icon: Sparkles,
+      roles: ['ADMIN']
+    },
+    {
+      label: 'Equipo',
+      route: '/admin/equipo',
+      icon: UserCheck,
+      roles: ['ADMIN']
+    }
   ];
 
-  // Fecha actual formateada en español
-  readonly formattedDate = computed(() => {
+  /**
+   * Filtra dinámicamente los ítems del Sidebar según AuthService.userRole()
+   */
+  readonly visibleNavItems = computed<NavItem[]>(() => {
+    const role = this.authService.userRole() ?? 'ADMIN';
+    return this.allNavItems.filter(item => item.roles.includes(role));
+  });
+
+  readonly userDisplayName = computed<string>(
+    () => this.authService.currentUser()?.nombre ?? 'Equipo Encantadas'
+  );
+
+  readonly userRoleLabel = computed<string>(() =>
+    this.authService.userRole() === 'ESTILISTA'
+      ? 'Especialista Encantadas'
+      : 'Administradora General'
+  );
+
+  readonly userInitials = computed<string>(() => {
+    const name = this.userDisplayName().trim();
+    const parts = name.split(' ');
+    if (parts.length >= 2) {
+      return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+    }
+    return name.substring(0, 2).toUpperCase();
+  });
+
+  readonly formattedDate = computed<string>(() => {
     const formatter = new Intl.DateTimeFormat('es-ES', {
       weekday: 'long',
       day: 'numeric',
@@ -77,5 +146,9 @@ export class DashboardLayoutComponent {
     this.uiState.setPageTitle(item.label);
     this.uiState.closeMobileSidebar();
   }
-}
 
+  cerrarSesion(): void {
+    this.uiState.closeMobileSidebar();
+    this.authService.logout(true);
+  }
+}

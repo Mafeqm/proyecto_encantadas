@@ -6,24 +6,87 @@ import { ClientasComponent } from './features/clientas/clientas.component';
 import { ServiciosComponent } from './features/servicios/servicios.component';
 import { EquipoComponent } from './features/equipo/equipo.component';
 import { ClientBookingComponent } from './features/booking/client-booking.component';
+import { LoginComponent } from './features/auth/login.component';
+import { StylistScheduleComponent } from './features/horarios/stylist-schedule.component';
+import { FinanceReportsComponent } from './features/finanzas/finance-reports.component';
+import { authGuard } from './core/auth/auth.guard';
+import { roleGuard } from './core/auth/role.guard';
 
 export const routes: Routes = [
-  // Vista pública Mobile-First de reserva para clientas
+  // 1. Vista pública Mobile-First de reserva para clientas (raíz '' y alias 'reservar')
+  {
+    path: '',
+    component: ClientBookingComponent,
+    pathMatch: 'full'
+  },
   {
     path: 'reservar',
     component: ClientBookingComponent
   },
-  // Panel de Administración (Layout con Sidebar y Topbar)
+
+  // 2. Autenticación de equipo (Pública)
   {
-    path: '',
+    path: 'login',
+    component: LoginComponent
+  },
+
+  // 3. Panel Administrativo y de Especialistas protegido con authGuard y roleGuard
+  {
+    path: 'admin',
     component: DashboardLayoutComponent,
+    canActivate: [authGuard],
     children: [
-      { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
-      { path: 'dashboard', component: DashboardHomeComponent },
-      { path: 'citas', component: DashboardComponent },
-      { path: 'clientas', component: ClientasComponent },
-      { path: 'servicios', component: ServiciosComponent },
-      { path: 'equipo', component: EquipoComponent },
+      {
+        path: '',
+        redirectTo: 'dashboard',
+        pathMatch: 'full'
+      },
+      {
+        path: 'dashboard',
+        component: DashboardHomeComponent,
+        canActivate: [roleGuard(['ADMIN'])]
+      },
+      {
+        path: 'horarios',
+        component: StylistScheduleComponent,
+        canActivate: [roleGuard(['ADMIN', 'ESTILISTA'])]
+      },
+      {
+        path: 'finanzas',
+        component: FinanceReportsComponent,
+        canActivate: [roleGuard(['ADMIN'])]
+      },
+      {
+        path: 'citas',
+        component: DashboardComponent,
+        canActivate: [roleGuard(['ADMIN'])]
+      },
+      {
+        path: 'clientas',
+        component: ClientasComponent,
+        canActivate: [roleGuard(['ADMIN'])]
+      },
+      {
+        path: 'servicios',
+        component: ServiciosComponent,
+        canActivate: [roleGuard(['ADMIN'])]
+      },
+      {
+        path: 'equipo',
+        component: EquipoComponent,
+        canActivate: [roleGuard(['ADMIN'])]
+      }
     ]
+  },
+
+  // Redirecciones de compatibilidad hacia /admin/*
+  {
+    path: 'dashboard',
+    redirectTo: 'admin/dashboard',
+    pathMatch: 'full'
+  },
+  {
+    path: '**',
+    redirectTo: ''
   }
 ];

@@ -1,7 +1,21 @@
-import { Component, signal, computed, inject } from '@angular/core';
-import { CommonModule, CurrencyPipe } from '@angular/common';
-import { FormsModule } from '@angular/forms';
+import {
+  Component,
+  OnInit,
+  DestroyRef,
+  signal,
+  computed,
+  effect,
+  inject,
+  untracked
+} from '@angular/core';
+import { CommonModule } from '@angular/common';
+import {
+  ReactiveFormsModule,
+  FormBuilder,
+  Validators
+} from '@angular/forms';
 import { RouterModule } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   LucideAngularModule,
   Sparkles,
@@ -13,47 +27,52 @@ import {
   Check,
   ArrowRight,
   Heart,
-  MapPin
+  MapPin,
+  AlertTriangle,
+  CheckCircle2,
+  X,
+  Loader2
 } from 'lucide-angular';
-import { CitaService } from '../../core/services/cita.service';
-
-export type CategoriaPublica = 'Pestañas' | 'Cejas' | 'Uñas';
+import { ServicioApiService } from '../../core/services/servicio-api.service';
+import { CitaApiService } from '../../core/services/cita-api.service';
+import {
+  CategoriaServicio,
+  Servicio,
+  TipoAplicacion
+} from '../../core/models/servicio.model';
+import { Estilista } from '../../core/models/estilista.model';
+import {
+  CitaRequest,
+  CitaResponse,
+  FranjaDisponible
+} from '../../core/models/cita.model';
 
 export interface ItemPortafolio {
   id: number;
   titulo: string;
-  categoria: CategoriaPublica;
+  categoria: CategoriaServicio;
   imagenUrl: string;
 }
 
-export interface ServicioPublico {
-  id: number;
-  categoria: CategoriaPublica;
-  nombre: string;
-  duracionMinutos: number;
-  precio: number;
-}
-
-export interface EstilistaPublica {
-  id: number; // 0 = Cualquiera disponible
+export interface EstilistaOpcion {
+  id: number | null; // null = Cualquiera disponible
   nombre: string;
   rol: string;
   avatarUrl?: string;
-  esGenerica?: boolean;
+  esGenerica: boolean;
 }
 
-export interface DiaProximo {
+export interface DiaAgenda {
   id: string;
   diaSemana: string;
   numeroDia: string;
   mesCorto: string;
-  fechaIso: string;
+  fechaIso: string; // YYYY-MM-DD
 }
 
-export interface HoraSlot {
-  etiqueta: string;
-  hora24: string;
-  disponible: boolean;
+export interface ToastNotificacion {
+  tipo: 'success' | 'error';
+  mensaje: string;
 }
 
 @Component({
@@ -61,17 +80,18 @@ export interface HoraSlot {
   standalone: true,
   imports: [
     CommonModule,
-    FormsModule,
+    ReactiveFormsModule,
     RouterModule,
-    CurrencyPipe,
     LucideAngularModule
   ],
   templateUrl: './client-booking.component.html'
 })
-export class ClientBookingComponent {
-  private readonly citaService = inject(CitaService);
+export class ClientBookingComponent implements OnInit {
+  private readonly fb = inject(FormBuilder);
+  private readonly destroyRef = inject(DestroyRef);
+  readonly servicioApi = inject(ServicioApiService);
+  readonly citaApi = inject(CitaApiService);
 
-  // Íconos Lucide con trazo fino (stroke-width="1.5")
   readonly icons = {
     Sparkles,
     Star,
@@ -82,12 +102,23 @@ export class ClientBookingComponent {
     Check,
     ArrowRight,
     Heart,
-    MapPin
+    MapPin,
+    AlertTriangle,
+    CheckCircle2,
+    X,
+    Loader2
   };
 
   readonly iconStrokeWidth = 1.5;
 
-  // ==================== 1. SIGNAL: GALERÍA / PORTAFOLIO VISUAL ====================
+  private readonly copFormatter = new Intl.NumberFormat('es-CO', {
+    style: 'currency',
+    currency: 'COP',
+    maximumFractionDigits: 0,
+    minimumFractionDigits: 0
+  });
+
+  // ==================== 1. PORTAFOLIO VISUAL ====================
   readonly portafolio = signal<ItemPortafolio[]>([
     {
       id: 1,
@@ -104,7 +135,7 @@ export class ClientBookingComponent {
     {
       id: 3,
       titulo: 'Laminado & Diseño de Cejas HD',
-      categoria: 'Cejas',
+      categoria: 'Cejas y Rostro',
       imagenUrl: 'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?auto=format&fit=crop&w=600&q=80'
     },
     {
@@ -115,161 +146,329 @@ export class ClientBookingComponent {
     }
   ]);
 
-  // ==================== 2. SIGNALS: CATEGORÍAS Y SERVICIOS ====================
-  readonly categorias = signal<CategoriaPublica[]>(['Uñas', 'Cejas', 'Pestañas']);
-  readonly categoriaSeleccionada = signal<CategoriaPublica>('Pestañas');
+  // ==================== 2. CATÁLOGO REAL POR CATEGORÍA ====================
+  readonly categorias = this.servicioApi.categoriasDisponibles;
+  readonly categoriaSeleccionada = signal<CategoriaServicio>('Pestañas');
+  readonly servicioSeleccionado = signal<Servicio | null>(null);
 
-  readonly catalogoServicios = signal<ServicioPublico[]>([
-    { id: 1, categoria: 'Pestañas', nombre: 'Pestañas Volumen Ruso', duracionMinutos: 120, precio: 160000 },
-    { id: 2, categoria: 'Pestañas', nombre: 'Lifting de Pestañas + Keratina', duracionMinutos: 60, precio: 95000 },
-    { id: 3, categoria: 'Cejas', nombre: 'Micropigmentación Shadow Brows', duracionMinutos: 150, precio: 280000 },
-    { id: 4, categoria: 'Cejas', nombre: 'Diseño HD + Laminado Orgánico', duracionMinutos: 45, precio: 65000 },
-    { id: 5, categoria: 'Uñas', nombre: 'Uñas Semipermanentes Nivelación', duracionMinutos: 75, precio: 75000 },
-    { id: 6, categoria: 'Uñas', nombre: 'Sistema Acrílico Esculpido', duracionMinutos: 120, precio: 135000 }
-  ]);
-
-  readonly serviciosDeCategoria = computed(() =>
-    this.catalogoServicios().filter(s => s.categoria === this.categoriaSeleccionada())
-  );
-
-  readonly servicioSeleccionado = signal<ServicioPublico>({
-    id: 1,
-    categoria: 'Pestañas',
-    nombre: 'Pestañas Volumen Ruso',
-    duracionMinutos: 120,
-    precio: 160000
+  readonly serviciosDeCategoria = computed<Servicio[]>(() => {
+    const agrupados = this.servicioApi.serviciosPorCategoria();
+    return agrupados[this.categoriaSeleccionada()] ?? [];
   });
 
-  seleccionarCategoria(cat: CategoriaPublica): void {
-    this.categoriaSeleccionada.set(cat);
-    const primero = this.catalogoServicios().find(s => s.categoria === cat);
-    if (primero) {
-      this.servicioSeleccionado.set(primero);
-    }
-  }
+  // ==================== 3. ESTILISTAS REALES ("Cualquiera disponible" fija con id: null) ====================
+  private readonly opcionCualquiera: EstilistaOpcion = {
+    id: null,
+    nombre: 'Cualquiera disponible',
+    rol: 'Asignación inteligente',
+    esGenerica: true
+  };
 
-  seleccionarServicio(srv: ServicioPublico): void {
-    this.servicioSeleccionado.set(srv);
-  }
+  readonly estilistasOpciones = computed<EstilistaOpcion[]>(() => {
+    const activas: Estilista[] = this.servicioApi.estilistasActivas();
+    const mapeadas: EstilistaOpcion[] = activas.map(est => ({
+      id: est.id,
+      nombre: est.nombre,
+      rol: 'Especialista Encantadas',
+      avatarUrl:
+        est.avatarUrl ||
+        'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80',
+      esGenerica: false
+    }));
+    return [this.opcionCualquiera, ...mapeadas];
+  });
 
-  // ==================== 3. SIGNAL: SELECCIÓN DE ESTILISTA ====================
-  readonly estilistas = signal<EstilistaPublica[]>([
-    {
-      id: 0,
-      nombre: 'Cualquiera disponible',
-      rol: 'Asignación inteligente',
-      esGenerica: true
-    },
-    {
-      id: 1,
-      nombre: 'Valentina',
-      rol: 'Lashista Senior',
-      avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80'
-    },
-    {
-      id: 2,
-      nombre: 'Camila',
-      rol: 'Nail Artist',
-      avatarUrl: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=200&q=80'
-    },
-    {
-      id: 3,
-      nombre: 'Sofía',
-      rol: 'Especialista Cejas',
-      avatarUrl: 'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=200&q=80'
-    },
-    {
-      id: 4,
-      nombre: 'Mariana',
-      rol: 'Spa & Manicura',
-      avatarUrl: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=200&q=80'
-    }
-  ]);
+  readonly estilistaSeleccionada = signal<number | null>(null);
 
-  readonly estilistaSeleccionadaId = signal<number>(0);
+  // ==================== 4. FECHAS Y DISPONIBILIDAD REACTIVA (effect) ====================
+  readonly proximos7Dias = signal<DiaAgenda[]>(this.generarProximos7Dias());
+  readonly fechaSeleccionada = signal<string>(this.proximos7Dias()[0].fechaIso);
+  readonly horaSeleccionada = signal<FranjaDisponible | null>(null);
+  readonly cargandoDisponibilidad = signal<boolean>(false);
 
-  seleccionarEstilista(id: number): void {
-    this.estilistaSeleccionadaId.set(id);
-  }
+  readonly diaSeleccionadoObj = computed<DiaAgenda>(() => {
+    const actual = this.proximos7Dias().find(d => d.fechaIso === this.fechaSeleccionada());
+    return actual ?? this.proximos7Dias()[0];
+  });
 
-  // ==================== 4. SIGNALS: PRÓXIMOS 7 DÍAS Y HORAS DISPONIBLES ====================
-  readonly proximos7Dias = signal<DiaProximo[]>([
-    { id: 'd1', diaSemana: 'Lun', numeroDia: '12', mesCorto: 'Nov', fechaIso: '2026-11-12' },
-    { id: 'd2', diaSemana: 'Mar', numeroDia: '13', mesCorto: 'Nov', fechaIso: '2026-11-13' },
-    { id: 'd3', diaSemana: 'Mié', numeroDia: '14', mesCorto: 'Nov', fechaIso: '2026-11-14' },
-    { id: 'd4', diaSemana: 'Jue', numeroDia: '15', mesCorto: 'Nov', fechaIso: '2026-11-15' },
-    { id: 'd5', diaSemana: 'Vie', numeroDia: '16', mesCorto: 'Nov', fechaIso: '2026-11-16' },
-    { id: 'd6', diaSemana: 'Sáb', numeroDia: '17', mesCorto: 'Nov', fechaIso: '2026-11-17' },
-    { id: 'd7', diaSemana: 'Dom', numeroDia: '18', mesCorto: 'Nov', fechaIso: '2026-11-18' }
-  ]);
+  readonly franjasDisponibles = this.citaApi.franjasDisponibles;
 
-  readonly diaSeleccionado = signal<DiaProximo>(this.proximos7Dias()[0]);
+  // ==================== 5. REACTIVE FORM SIN FRICCIÓN Y ESTADOS DE ENVÍO ====================
+  readonly reservaForm = this.fb.nonNullable.group({
+    nombre: ['', [Validators.required, Validators.minLength(2)]],
+    numeroWhatsapp: ['', [Validators.required, Validators.pattern(/^\d{10}$/)]]
+  });
 
-  readonly horasDisponibles = signal<HoraSlot[]>([
-    { etiqueta: '09:00 AM', hora24: '09:00', disponible: true },
-    { etiqueta: '10:30 AM', hora24: '10:30', disponible: true },
-    { etiqueta: '12:00 PM', hora24: '12:00', disponible: false },
-    { etiqueta: '02:00 PM', hora24: '14:00', disponible: true },
-    { etiqueta: '03:30 PM', hora24: '15:30', disponible: true },
-    { etiqueta: '04:45 PM', hora24: '16:45', disponible: false },
-    { etiqueta: '05:30 PM', hora24: '17:30', disponible: true },
-    { etiqueta: '06:30 PM', hora24: '18:30', disponible: true }
-  ]);
+  readonly enviandoReserva = signal<boolean>(false);
+  readonly citaConfirmada = signal<CitaResponse | null>(null);
+  readonly toast = signal<ToastNotificacion | null>(null);
 
-  readonly horaSeleccionada = signal<HoraSlot>(this.horasDisponibles()[0]);
+  constructor() {
+    /**
+     * Effect reactivo: cada vez que cambie servicioSeleccionado, estilistaSeleccionada
+     * o fechaSeleccionada, consulta automáticamente las franjas libres reales en el backend
+     * y limpia la hora seleccionada si ya no se encuentra disponible.
+     */
+    effect(() => {
+      const servicio = this.servicioSeleccionado();
+      const estilistaId = this.estilistaSeleccionada();
+      const fecha = this.fechaSeleccionada();
 
-  seleccionarDia(dia: DiaProximo): void {
-    this.diaSeleccionado.set(dia);
-  }
-
-  seleccionarHora(slot: HoraSlot): void {
-    if (!slot.disponible) return;
-    this.horaSeleccionada.set(slot);
-  }
-
-  // ==================== 5. SIGNALS: FORMULARIO SIN FRICCIÓN Y CONFIRMACIÓN ====================
-  readonly nombreClienta = signal<string>('');
-  readonly whatsappClienta = signal<string>('');
-  readonly reservaConfirmada = signal<boolean>(false);
-
-  confirmarReserva(): void {
-    const nombre = this.nombreClienta().trim();
-    const whatsapp = this.whatsappClienta().trim();
-    if (!nombre || !whatsapp) return;
-
-    const estilistaId = this.estilistaSeleccionadaId() === 0 ? 1 : this.estilistaSeleccionadaId();
-    const estilistaObj = this.estilistas().find(e => e.id === estilistaId);
-    const srv = this.servicioSeleccionado();
-    const dia = this.diaSeleccionado();
-    const hora = this.horaSeleccionada();
-
-    const isoOffset = `${dia.fechaIso}T${hora.hora24}:00-05:00`;
-
-    this.citaService.crearCitaPublica(
-      {
-        idClienta: 1,
-        idEstilista: estilistaId,
-        idServicio: srv.id,
-        fechaHoraInicio: isoOffset,
-        observaciones: 'Reserva pública desde vista móvil'
-      },
-      {
-        nombreClienta: nombre,
-        numeroWhatsapp: whatsapp,
-        nombreEstilista: estilistaObj?.nombre ?? 'Valentina',
-        nombreServicio: srv.nombre,
-        duracionMinutos: srv.duracionMinutos,
-        precioBaseServicio: srv.precio
+      if (!servicio || !fecha) {
+        return;
       }
-    ).subscribe(() => {
-      this.reservaConfirmada.set(true);
+
+      untracked(() => {
+        this.consultarDisponibilidadReal(fecha, estilistaId, servicio.id);
+      });
     });
   }
 
-  nuevaReserva(): void {
-    this.nombreClienta.set('');
-    this.whatsappClienta.set('');
-    this.reservaConfirmada.set(false);
+  ngOnInit(): void {
+    this.cargarDatosIniciales();
+  }
+
+  private cargarDatosIniciales(): void {
+    this.servicioApi
+      .cargarCatalogo()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          const listaActual = this.serviciosDeCategoria();
+          if (listaActual.length > 0) {
+            this.servicioSeleccionado.set(listaActual[0]);
+          } else {
+            const todos = this.servicioApi.servicios();
+            if (todos.length > 0) {
+              this.categoriaSeleccionada.set(todos[0].categoria);
+              this.servicioSeleccionado.set(todos[0]);
+            }
+          }
+        },
+        error: () => {
+          this.mostrarToast(
+            'error',
+            'No pudimos conectar con el catálogo de servicios. Verifica tu conexión.'
+          );
+        }
+      });
+
+    this.servicioApi
+      .cargarEstilistasActivas()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        error: () => {
+          // Si falla la carga de estilistas individuales, permanece "Cualquiera disponible" (id: null)
+        }
+      });
+  }
+
+  private consultarDisponibilidadReal(
+    fecha: string,
+    estilistaId: number | null,
+    servicioId: number
+  ): void {
+    this.cargandoDisponibilidad.set(true);
+
+    this.citaApi
+      .obtenerDisponibilidad(fecha, estilistaId, servicioId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (franjas: FranjaDisponible[]) => {
+          this.cargandoDisponibilidad.set(false);
+          const horaPrevia = this.horaSeleccionada();
+
+          if (horaPrevia) {
+            const sigueDisponible = franjas.some(
+              f => f.horaInicio === horaPrevia.horaInicio && f.disponible
+            );
+            if (!sigueDisponible) {
+              this.horaSeleccionada.set(null);
+            }
+          }
+        },
+        error: () => {
+          this.cargandoDisponibilidad.set(false);
+          this.horaSeleccionada.set(null);
+          this.mostrarToast(
+            'error',
+            'No fue posible obtener las franjas horarias disponibles.'
+          );
+        }
+      });
+  }
+
+  seleccionarCategoria(cat: CategoriaServicio): void {
+    this.categoriaSeleccionada.set(cat);
+    const serviciosCat = this.servicioApi.serviciosPorCategoria()[cat] ?? [];
+    this.servicioSeleccionado.set(serviciosCat.length > 0 ? serviciosCat[0] : null);
+  }
+
+  seleccionarServicio(srv: Servicio): void {
+    this.servicioSeleccionado.set(srv);
+  }
+
+  seleccionarEstilista(id: number | null): void {
+    this.estilistaSeleccionada.set(id);
+  }
+
+  seleccionarFecha(dia: DiaAgenda): void {
+    this.fechaSeleccionada.set(dia.fechaIso);
+  }
+
+  seleccionarHora(franja: FranjaDisponible): void {
+    if (!franja.disponible) {
+      return;
+    }
+    this.horaSeleccionada.set(franja);
+  }
+
+  confirmarReserva(): void {
+    if (this.reservaForm.invalid) {
+      this.reservaForm.markAllAsTouched();
+      this.mostrarToast(
+        'error',
+        'Por favor ingresa tu nombre y un número de WhatsApp válido de 10 dígitos.'
+      );
+      return;
+    }
+
+    const servicio = this.servicioSeleccionado();
+    const franja = this.horaSeleccionada();
+
+    if (!servicio || !franja) {
+      this.mostrarToast(
+        'error',
+        'Selecciona un servicio y una franja horaria disponible antes de confirmar.'
+      );
+      return;
+    }
+
+    const { nombre, numeroWhatsapp } = this.reservaForm.getRawValue();
+
+    const payload: CitaRequest = {
+      nombreClienta: nombre.trim(),
+      telefonoClienta: numeroWhatsapp.trim(),
+      estilistaId: this.estilistaSeleccionada(), // null si eligió "Cualquiera disponible"
+      servicioId: servicio.id,
+      fecha: this.fechaSeleccionada(),
+      horaInicio: franja.horaInicio,
+      observaciones: 'Reserva web pública sin fricción'
+    };
+
+    this.enviandoReserva.set(true);
+
+    this.citaApi
+      .crearCitaPublica(payload)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (respuesta: CitaResponse) => {
+          this.enviandoReserva.set(false);
+          this.citaConfirmada.set(respuesta);
+          this.mostrarToast('success', '¡Tu cita en Encantadas ha sido confirmada!');
+        },
+        error: () => {
+          this.enviandoReserva.set(false);
+          this.mostrarToast(
+            'error',
+            this.citaApi.error() ?? 'No se pudo completar la reserva. Intenta con otro horario.'
+          );
+        }
+      });
+  }
+
+  cerrarModalConfirmacion(): void {
+    this.citaConfirmada.set(null);
+    this.reservaForm.reset();
+    this.horaSeleccionada.set(null);
+
+    const srv = this.servicioSeleccionado();
+    if (srv) {
+      this.consultarDisponibilidadReal(
+        this.fechaSeleccionada(),
+        this.estilistaSeleccionada(),
+        srv.id
+      );
+    }
+  }
+
+  formatearCOP(valor: number | null | undefined): string {
+    return this.copFormatter.format(valor ?? 0).replace(/\s+/g, '');
+  }
+
+  formatearHora12(hora24: string): string {
+    if (!hora24) return '';
+    const limpia = hora24.includes('T')
+      ? hora24.split('T')[1].substring(0, 5)
+      : hora24.substring(0, 5);
+    const [hStr, mStr] = limpia.split(':');
+    const h = Number(hStr);
+    if (Number.isNaN(h)) return hora24;
+    const sufijo = h >= 12 ? 'PM' : 'AM';
+    const h12 = h % 12 || 12;
+    return `${h12.toString().padStart(2, '0')}:${mStr} ${sufijo}`;
+  }
+
+  getBadgeTipoAplicacionClasses(tipo: TipoAplicacion): string {
+    switch (tipo) {
+      case 'Inicial':
+        return 'bg-purple-100/80 text-purple-700 ring-1 ring-purple-400/20';
+      case 'Retoque':
+        return 'bg-amber-100/80 text-amber-700 ring-1 ring-amber-400/25';
+      case 'Único':
+        return 'bg-teal-100/80 text-teal-700 ring-1 ring-teal-400/25';
+    }
+  }
+
+  obtenerNombreEstilistaAsignada(): string {
+    const confirmada = this.citaConfirmada();
+    if (confirmada?.nombreEstilista) {
+      return confirmada.nombreEstilista;
+    }
+    const est = this.estilistasOpciones().find(
+      e => e.id === this.estilistaSeleccionada()
+    );
+    return est?.nombre ?? 'Especialista disponible';
+  }
+
+  mostrarToast(tipo: 'success' | 'error', mensaje: string): void {
+    this.toast.set({ tipo, mensaje });
+    setTimeout(() => {
+      if (this.toast()?.mensaje === mensaje) {
+        this.toast.set(null);
+      }
+    }, 4500);
+  }
+
+  cerrarToast(): void {
+    this.toast.set(null);
+  }
+
+  private generarProximos7Dias(): DiaAgenda[] {
+    const nombresDias = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+    const nombresMeses = [
+      'Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun',
+      'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'
+    ];
+    const hoy = new Date();
+    const resultado: DiaAgenda[] = [];
+
+    for (let i = 0; i < 7; i++) {
+      const fecha = new Date(hoy);
+      fecha.setDate(hoy.getDate() + i);
+      const yyyy = fecha.getFullYear();
+      const mm = String(fecha.getMonth() + 1).padStart(2, '0');
+      const dd = String(fecha.getDate()).padStart(2, '0');
+
+      resultado.push({
+        id: `dia-${i}`,
+        diaSemana: nombresDias[fecha.getDay()],
+        numeroDia: dd,
+        mesCorto: nombresMeses[fecha.getMonth()],
+        fechaIso: `${yyyy}-${mm}-${dd}`
+      });
+    }
+
+    return resultado;
   }
 }
-

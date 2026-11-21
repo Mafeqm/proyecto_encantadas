@@ -1,16 +1,49 @@
+<!-- ==================== TOAST FLOTANTE DEL DASHBOARD ==================== -->
+@if (toast(); as notificacion) {
+  <div class="fixed top-4 right-4 left-4 sm:left-auto sm:w-96 z-50">
+    <div
+      [class.border-teal-300/70]="notificacion.tipo === 'success'"
+      [class.border-amber-300/80]="notificacion.tipo === 'error'"
+      class="bg-white/85 backdrop-blur-md rounded-2xl p-4 shadow-[0_8px_30px_rgb(0,0,0,0.08)] border flex items-start gap-3">
+      <div
+        [class.bg-teal-100]="notificacion.tipo === 'success'"
+        [class.text-teal-600]="notificacion.tipo === 'success'"
+        [class.bg-amber-100]="notificacion.tipo === 'error'"
+        [class.text-amber-600]="notificacion.tipo === 'error'"
+        class="w-8 h-8 rounded-xl flex items-center justify-center shrink-0">
+        <lucide-icon
+          [img]="notificacion.tipo === 'success' ? icons.CheckCircle2 : icons.AlertTriangle"
+          [strokeWidth]="iconStrokeWidth"
+          class="w-4 h-4">
+        </lucide-icon>
+      </div>
+
+      <p class="text-xs font-medium text-slate-700 flex-1 pt-1">
+        {{ notificacion.mensaje }}
+      </p>
+
+      <button
+        type="button"
+        (click)="cerrarToast()"
+        class="text-slate-400 hover:text-slate-600 p-1 rounded-lg transition-colors">
+        <lucide-icon [img]="icons.X" [strokeWidth]="iconStrokeWidth" class="w-4 h-4"></lucide-icon>
+      </button>
+    </div>
+  </div>
+}
+
 <!-- Contenedor Principal (Bento Box Grid) -->
 <section class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 pb-8">
 
-  <!-- ==================== 1. TARJETA: RESERVAS DE HOY (2 columnas en LG) ==================== -->
+  <!-- ==================== 1. TARJETA: RESERVAS DEL DÍA (2 columnas en LG) ==================== -->
   <article class="lg:col-span-2 bg-white/60 backdrop-blur-md rounded-3xl p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white/40 flex flex-col justify-between min-h-[190px]">
-    
     <div class="flex items-start justify-between">
       <div>
         <span class="text-xs font-semibold uppercase tracking-widest text-purple-400">
           Actividad Diaria
         </span>
         <h2 class="text-base font-medium text-slate-600 mt-1">
-          Reservas de Hoy
+          Reservas del Día ({{ selectedDate() }})
         </h2>
       </div>
 
@@ -23,42 +56,43 @@
       </div>
     </div>
 
-    <div class="mt-6 flex items-baseline gap-3.5">
-      <span class="text-5xl font-semibold tracking-tight text-slate-800">
-        {{ reservasHoy() }}
-      </span>
+    @if (citaApi.loading()) {
+      <div class="mt-6 h-12 w-32 animate-pulse bg-purple-100/40 rounded-2xl"></div>
+    } @else {
+      <div class="mt-6 flex items-baseline gap-3.5">
+        <span class="text-5xl font-semibold tracking-tight text-slate-800">
+          {{ totalReservasDia() }}
+        </span>
 
-      <!-- Badge sutil Turquesa (+12%) -->
-      <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold bg-teal-100 text-teal-700">
-        <lucide-icon
-          [img]="icons.ArrowUpRight"
-          [strokeWidth]="iconStrokeWidth"
-          class="w-3.5 h-3.5">
-        </lucide-icon>
-        {{ crecimientoReservas() }}
-      </span>
-    </div>
+        <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold bg-teal-100 text-teal-700">
+          <lucide-icon
+            [img]="icons.ArrowUpRight"
+            [strokeWidth]="iconStrokeWidth"
+            class="w-3.5 h-3.5">
+          </lucide-icon>
+          Agenda activa
+        </span>
+      </div>
+    }
 
     <p class="mt-4 text-xs text-slate-400 flex items-center justify-between pt-3 border-t border-purple-100/50">
-      <span>Comparado con el mismo día de la semana anterior</span>
-      <span class="font-medium text-purple-400">94% asistencia</span>
+      <span>Horario operativo: 09:00 AM – 07:00 PM</span>
+      <span class="font-medium text-purple-400">Última cita: 06:30 PM</span>
     </p>
   </article>
 
-  <!-- ==================== 2. TARJETA: INGRESOS DEL DÍA (2 columnas en LG) ==================== -->
+  <!-- ==================== 2. TARJETA: INGRESOS Y COMISIONES DEL DÍA (2 columnas en LG) ==================== -->
   <article class="lg:col-span-2 bg-white/60 backdrop-blur-md rounded-3xl p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white/40 flex flex-col justify-between min-h-[190px]">
-    
     <div class="flex items-start justify-between">
       <div>
         <span class="text-xs font-semibold uppercase tracking-widest text-purple-400">
-          Flujo de Caja
+          Flujo de Caja Real
         </span>
         <h2 class="text-base font-medium text-slate-600 mt-1">
           Ingresos del Día
         </h2>
       </div>
 
-      <!-- Ícono representativo de Lucide en color Lila (stroke-width 1.5) -->
       <div class="w-11 h-11 rounded-2xl bg-purple-50/90 flex items-center justify-center text-purple-500">
         <lucide-icon
           [img]="icons.TrendingUp"
@@ -68,35 +102,37 @@
       </div>
     </div>
 
-    <div class="mt-6 flex items-end justify-between gap-4">
-      <div>
-        <span class="text-4xl sm:text-5xl font-semibold tracking-tight text-slate-800">
-          {{ ingresosDia() }}
-        </span>
-        <span class="block text-xs text-purple-400 font-medium mt-1">
-          COP • Liquidación parcial del turno
-        </span>
-      </div>
+    @if (citaApi.loading()) {
+      <div class="mt-6 h-12 w-48 animate-pulse bg-purple-100/40 rounded-2xl"></div>
+    } @else {
+      <div class="mt-6 flex items-end justify-between gap-4">
+        <div>
+          <span class="text-4xl sm:text-5xl font-semibold tracking-tight text-slate-800">
+            {{ formatearCOP(ingresosTotalesDia()) }}
+          </span>
+          <span class="block text-xs text-purple-400 font-medium mt-1">
+            Comisiones estilistas: <strong class="text-slate-700">{{ formatearCOP(comisionesTotalesDia()) }}</strong>
+          </span>
+        </div>
 
-      <!-- Mini gráfico de barras minimalista en tonos Lila/Turquesa -->
-      <div class="hidden sm:flex items-end gap-1.5 h-12 px-2">
-        <span class="w-2 h-5 rounded-full bg-purple-200/80"></span>
-        <span class="w-2 h-7 rounded-full bg-purple-300/80"></span>
-        <span class="w-2 h-6 rounded-full bg-purple-300/80"></span>
-        <span class="w-2 h-9 rounded-full bg-purple-400/90"></span>
-        <span class="w-2 h-12 rounded-full bg-teal-400"></span>
+        <div class="hidden sm:flex items-end gap-1.5 h-12 px-2">
+          <span class="w-2 h-5 rounded-full bg-purple-200/80"></span>
+          <span class="w-2 h-7 rounded-full bg-purple-300/80"></span>
+          <span class="w-2 h-6 rounded-full bg-purple-300/80"></span>
+          <span class="w-2 h-9 rounded-full bg-purple-400/90"></span>
+          <span class="w-2 h-12 rounded-full bg-teal-400"></span>
+        </div>
       </div>
-    </div>
+    }
 
     <p class="mt-4 text-xs text-slate-400 flex items-center justify-between pt-3 border-t border-purple-100/50">
-      <span>Comisiones calculadas automáticamente (45% / 50%)</span>
-      <span class="font-medium text-purple-500">Meta diaria: 82%</span>
+      <span>Comisiones calculadas automáticamente (45% normal / 50% promo)</span>
+      <span class="font-medium text-purple-500">COP sin decimales</span>
     </p>
   </article>
 
-  <!-- ==================== 3. TARJETA: CITAS DIARIAS (Daily Appointments - 3 cols en LG) ==================== -->
+  <!-- ==================== 3. TARJETA: CITAS DIARIAS CON ACCIONES RÁPIDAS (3 cols en LG) ==================== -->
   <article class="md:col-span-2 lg:col-span-3 bg-white/60 backdrop-blur-md rounded-3xl p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white/40 flex flex-col justify-between">
-    
     <div>
       <!-- Cabecera de Citas Diarias -->
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-6">
@@ -105,117 +141,185 @@
             Daily Appointments
           </span>
           <h2 class="text-lg font-semibold text-slate-800 mt-0.5">
-            Citas Diarias — {{ diaSeleccionado() }} de Noviembre
+            Citas Diarias — {{ selectedDate() }}
           </h2>
         </div>
 
         <span class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium bg-white/80 text-purple-500 shadow-sm self-start sm:self-auto">
           <lucide-icon [img]="icons.Clock" [strokeWidth]="iconStrokeWidth" class="w-3.5 h-3.5 text-teal-500"></lucide-icon>
-          <span>{{ citasDiarias().length }} turnos programados</span>
+          <span>{{ totalReservasDia() }} turnos en fecha</span>
         </span>
       </div>
 
-      <!-- Encabezados sutiles de columna (ocultos en móvil para diseño limpio) -->
-      <div class="hidden sm:grid sm:grid-cols-12 gap-4 px-3 pb-3 text-[11px] font-semibold uppercase tracking-wider text-purple-400/90 border-b border-purple-100/50">
-        <div class="col-span-2">Hora</div>
-        <div class="col-span-4">Clienta</div>
-        <div class="col-span-3">Servicio</div>
-        <div class="col-span-3 text-right">Estilista Asignada</div>
-      </div>
-
-      <!-- Filas flexibles/grid sin <table> tradicional -->
-      <div class="divide-y divide-purple-100/50">
-        @for (cita of citasDiarias(); track cita.id) {
-          <div class="grid grid-cols-1 sm:grid-cols-12 items-center gap-3 sm:gap-4 py-4 px-3 rounded-2xl hover:bg-white/50 transition-colors border-b border-purple-100/50 last:border-b-0">
-            
-            <!-- Columna 1: Hora -->
-            <div class="sm:col-span-2 flex sm:flex-col items-baseline sm:items-start justify-between">
-              <span class="text-sm font-semibold text-slate-800">
-                {{ cita.hora }}
-              </span>
-              <span class="text-[11px] text-purple-400">
-                {{ cita.duracion }}
-              </span>
-            </div>
-
-            <!-- Columna 2: Nombre de la Clienta -->
-            <div class="sm:col-span-4">
-              <p class="text-sm font-semibold text-slate-800">
-                {{ cita.nombreClienta }}
-              </p>
-              <span class="text-xs text-slate-400">Reserva confirmada</span>
-            </div>
-
-            <!-- Columna 3: Badge suave Lila para el Servicio -->
-            <div class="sm:col-span-3">
-              <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-purple-100/75 text-purple-800">
-                {{ cita.servicio }}
-              </span>
-            </div>
-
-            <!-- Columna 4: Avatar y Nombre de la Estilista -->
-            <div class="sm:col-span-3 flex items-center sm:justify-end gap-2.5">
-              <img
-                [src]="cita.avatarEstilista"
-                [alt]="cita.nombreEstilista"
-                class="w-8 h-8 rounded-full object-cover ring-2 ring-white shadow-sm shrink-0" />
-              <span class="text-xs font-medium text-slate-700 truncate">
-                {{ cita.nombreEstilista }}
-              </span>
-            </div>
-
+      <!-- Skeletons Translúcidos durante la carga -->
+      @if (citaApi.loading()) {
+        <div class="space-y-3">
+          <div class="h-16 w-full animate-pulse bg-purple-100/40 rounded-2xl"></div>
+          <div class="h-16 w-full animate-pulse bg-purple-100/40 rounded-2xl"></div>
+          <div class="h-16 w-full animate-pulse bg-purple-100/40 rounded-2xl"></div>
+        </div>
+      } @else if (citasDelDia().length === 0) {
+        <!-- Estado vacío limpio -->
+        <div class="p-10 rounded-2xl bg-white/45 border border-purple-100/50 text-center space-y-2">
+          <div class="w-11 h-11 rounded-2xl bg-purple-50 text-purple-400 flex items-center justify-center mx-auto">
+            <lucide-icon [img]="icons.CalendarCheck" [strokeWidth]="iconStrokeWidth" class="w-5 h-5"></lucide-icon>
           </div>
-        }
-      </div>
+          <h3 class="text-sm font-semibold text-slate-700">
+            No hay citas registradas para el {{ selectedDate() }}
+          </h3>
+          <p class="text-xs text-slate-400 max-w-sm mx-auto">
+            Selecciona otra fecha en el calendario o agenda una nueva reserva desde la vista pública.
+          </p>
+        </div>
+      } @else {
+        <!-- Encabezados sutiles de columna -->
+        <div class="hidden sm:grid sm:grid-cols-12 gap-4 px-3 pb-3 text-[11px] font-semibold uppercase tracking-wider text-purple-400/90 border-b border-purple-100/50">
+          <div class="col-span-2">Hora</div>
+          <div class="col-span-3">Clienta</div>
+          <div class="col-span-3">Servicio & Valor</div>
+          <div class="col-span-2">Estado</div>
+          <div class="col-span-2 text-right">Acciones</div>
+        </div>
+
+        <!-- Filas de Citas del Día -->
+        <div class="divide-y divide-purple-100/50">
+          @for (cita of citasDelDia(); track cita.id) {
+            <div class="grid grid-cols-1 sm:grid-cols-12 items-center gap-3 sm:gap-4 py-4 px-3 rounded-2xl hover:bg-white/50 transition-colors">
+
+              <!-- Columna 1: Hora y duración -->
+              <div class="sm:col-span-2 flex sm:flex-col items-baseline sm:items-start justify-between">
+                <span class="text-sm font-semibold text-slate-800">
+                  {{ formatearHora(cita.horaInicio) }}
+                </span>
+                <span class="text-[11px] text-purple-400">
+                  {{ cita.duracionMinutos }} min
+                </span>
+              </div>
+
+              <!-- Columna 2: Clienta y Estilista -->
+              <div class="sm:col-span-3 min-w-0">
+                <p class="text-sm font-semibold text-slate-800 truncate">
+                  {{ cita.nombreClienta }}
+                </p>
+                <span class="text-xs text-slate-400 block truncate">
+                  Esp: {{ cita.nombreEstilista }}
+                </span>
+              </div>
+
+              <!-- Columna 3: Servicio y Precio COP -->
+              <div class="sm:col-span-3">
+                <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-purple-100/75 text-purple-800">
+                  {{ cita.nombreServicio }}
+                </span>
+                <span class="block text-xs font-semibold text-slate-700 mt-1 pl-1">
+                  {{ formatearCOP(cita.valorFinal ?? cita.precioBase) }}
+                  @if (cita.enPromocion) {
+                    <span class="text-[10px] text-teal-600 font-semibold">(Promo 50%)</span>
+                  }
+                </span>
+              </div>
+
+              <!-- Columna 4: Badge de Estado -->
+              <div class="sm:col-span-2">
+                <span
+                  [class]="getEstadoCitaBadgeClasses(cita.estado)"
+                  class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold">
+                  {{ getEstadoCitaLabel(cita.estado) }}
+                </span>
+              </div>
+
+              <!-- Columna 5: Acciones Rápidas (Completar Cita / Cancelar por Retraso) -->
+              <div class="sm:col-span-2 flex items-center sm:justify-end gap-1.5">
+                @if (esCitaAccionable(cita.estado)) {
+                  @if (citaParaCancelarId() === cita.id) {
+                    <!-- Confirmación rápida in-line para cancelar por retraso -->
+                    <div class="flex items-center gap-1 bg-amber-50/90 border border-amber-200/80 px-2 py-1 rounded-xl">
+                      <button
+                        type="button"
+                        [disabled]="procesandoAccionId() === cita.id"
+                        (click)="confirmarCancelarPorRetraso(cita)"
+                        class="px-2 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[10px] font-semibold transition-colors">
+                        Confirmar
+                      </button>
+                      <button
+                        type="button"
+                        (click)="abortarCancelacion()"
+                        class="p-1 text-slate-400 hover:text-slate-600">
+                        <lucide-icon [img]="icons.X" [strokeWidth]="iconStrokeWidth" class="w-3.5 h-3.5"></lucide-icon>
+                      </button>
+                    </div>
+                  } @else {
+                    <!-- Botón Completar Cita -->
+                    <button
+                      type="button"
+                      title="Completar cita y liquidar comisión"
+                      [disabled]="procesandoAccionId() === cita.id"
+                      (click)="abrirModalCompletar(cita)"
+                      class="px-2.5 py-1.5 rounded-xl bg-teal-400/15 hover:bg-teal-400 text-teal-700 hover:text-white text-xs font-semibold flex items-center gap-1 transition-all">
+                      <lucide-icon [img]="icons.Check" [strokeWidth]="iconStrokeWidth" class="w-3.5 h-3.5"></lucide-icon>
+                      <span class="hidden xl:inline">Completar</span>
+                    </button>
+
+                    <!-- Botón Cancelar por Retraso -->
+                    <button
+                      type="button"
+                      title="Cancelar por retraso (>15-20 min)"
+                      [disabled]="procesandoAccionId() === cita.id"
+                      (click)="solicitarCancelarPorRetraso(cita.id)"
+                      class="p-1.5 rounded-xl bg-amber-100/70 hover:bg-amber-500 text-amber-700 hover:text-white transition-all">
+                      <lucide-icon [img]="icons.AlertTriangle" [strokeWidth]="iconStrokeWidth" class="w-3.5 h-3.5"></lucide-icon>
+                    </button>
+                  }
+                } @else {
+                  <span class="text-[11px] text-slate-400 italic">Cerrada</span>
+                }
+              </div>
+
+            </div>
+          }
+        </div>
+      }
     </div>
 
     <!-- Pie de la tarjeta -->
     <div class="mt-4 pt-4 border-t border-purple-100/50 flex items-center justify-between text-xs text-slate-400">
       <span>Política de tolerancia activa: 15 a 20 minutos</span>
-      <span class="text-teal-600 font-medium">Sincronizado en tiempo real</span>
+      <span class="text-teal-600 font-medium">Sincronizado con CitaApiService</span>
     </div>
   </article>
 
   <!-- ==================== 4. TARJETA: MINI CALENDARIO INTERACTIVO (1 col en LG) ==================== -->
   <article class="md:col-span-2 lg:col-span-1 bg-white/60 backdrop-blur-md rounded-3xl p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white/40 flex flex-col justify-between">
-    
     <div>
-      <!-- Cabecera con Mes Actual y Flechas Lucide (stroke-width="1.5") -->
       <div class="flex items-center justify-between mb-6">
         <div>
           <span class="text-[11px] font-semibold uppercase tracking-widest text-purple-400 block">
             Agenda
           </span>
           <h2 class="text-base font-semibold text-slate-800">
-            {{ mesActual() }}
+            {{ mesActualLabel() }}
           </h2>
         </div>
 
         <div class="flex items-center gap-1">
           <button
             type="button"
+            (click)="cambiarMes(-1)"
             aria-label="Mes anterior"
             class="p-2 rounded-xl bg-white/70 hover:bg-white text-purple-500 shadow-sm transition-all">
-            <lucide-icon
-              [img]="icons.ChevronLeft"
-              [strokeWidth]="iconStrokeWidth"
-              class="w-4 h-4">
-            </lucide-icon>
+            <lucide-icon [img]="icons.ChevronLeft" [strokeWidth]="iconStrokeWidth" class="w-4 h-4"></lucide-icon>
           </button>
           <button
             type="button"
+            (click)="cambiarMes(1)"
             aria-label="Mes siguiente"
             class="p-2 rounded-xl bg-white/70 hover:bg-white text-purple-500 shadow-sm transition-all">
-            <lucide-icon
-              [img]="icons.ChevronRight"
-              [strokeWidth]="iconStrokeWidth"
-              class="w-4 h-4">
-            </lucide-icon>
+            <lucide-icon [img]="icons.ChevronRight" [strokeWidth]="iconStrokeWidth" class="w-4 h-4"></lucide-icon>
           </button>
         </div>
       </div>
 
-      <!-- Cabecera de días de la semana (D, L, M, M, J, V, S) -->
+      <!-- Cabecera de días de la semana -->
       <div class="grid grid-cols-7 gap-1 text-center mb-2">
         @for (diaSem of diasSemana; track $index) {
           <span class="text-[11px] font-semibold text-purple-400 py-1">
@@ -224,29 +328,27 @@
         }
       </div>
 
-      <!-- Cuadrícula de días interactiva con Signals -->
+      <!-- Cuadrícula de días conectada a selectedDate Signal -->
       <div class="grid grid-cols-7 gap-y-2 gap-x-1 text-center">
         @for (dia of diasCalendario(); track $index) {
           @if (dia.numero !== null) {
             <button
               type="button"
-              (click)="seleccionarDia(dia.numero)"
-              [class.bg-teal-400]="diaSeleccionado() === dia.numero"
-              [class.text-white]="diaSeleccionado() === dia.numero"
-              [class.font-semibold]="diaSeleccionado() === dia.numero"
-              [class.shadow-md]="diaSeleccionado() === dia.numero"
-              [class.text-slate-700]="diaSeleccionado() !== dia.numero"
-              [class.hover:bg-white/80]="diaSeleccionado() !== dia.numero"
+              (click)="seleccionarDia(dia)"
+              [class.bg-teal-400]="selectedDate() === dia.fechaIso"
+              [class.text-white]="selectedDate() === dia.fechaIso"
+              [class.font-semibold]="selectedDate() === dia.fechaIso"
+              [class.shadow-md]="selectedDate() === dia.fechaIso"
+              [class.text-slate-700]="selectedDate() !== dia.fechaIso"
+              [class.hover:bg-white/80]="selectedDate() !== dia.fechaIso"
               class="relative w-9 h-9 mx-auto rounded-full flex flex-col items-center justify-center text-xs transition-all duration-200">
-              
               <span>{{ dia.numero }}</span>
 
-              <!-- Punto indicador (dot) debajo del número para días con citas -->
               @if (dia.tieneCitas) {
                 <span
-                  [class.bg-white]="diaSeleccionado() === dia.numero"
-                  [class.bg-amber-400]="diaSeleccionado() !== dia.numero && dia.tipoIndicador === 'amber'"
-                  [class.bg-teal-400]="diaSeleccionado() !== dia.numero && dia.tipoIndicador === 'teal'"
+                  [class.bg-white]="selectedDate() === dia.fechaIso"
+                  [class.bg-amber-400]="selectedDate() !== dia.fechaIso && dia.tipoIndicador === 'amber'"
+                  [class.bg-teal-400]="selectedDate() !== dia.fechaIso && dia.tipoIndicador === 'teal'"
                   class="w-1 h-1 rounded-full mt-0.5">
                 </span>
               }
@@ -258,7 +360,6 @@
       </div>
     </div>
 
-    <!-- Leyenda de indicadores en la base del calendario -->
     <div class="mt-6 pt-4 border-t border-purple-100/50 space-y-2 text-xs">
       <div class="flex items-center justify-between text-slate-500">
         <span class="flex items-center gap-2">
@@ -271,16 +372,14 @@
         </span>
       </div>
       <p class="text-[11px] text-purple-400 text-center pt-1">
-        Día seleccionado: <strong class="text-slate-700">{{ diaSeleccionado() }} Nov</strong>
+        Fecha activa: <strong class="text-slate-700">{{ selectedDate() }}</strong>
       </p>
     </div>
   </article>
 
-  <!-- ==================== 5. TARJETA: ESTADO DE ESTILISTAS (Stylists Today - 2 cols) ==================== -->
+  <!-- ==================== 5. TARJETA: ESTADO DE ESTILISTAS (2 cols) ==================== -->
   <article class="md:col-span-2 lg:col-span-2 bg-white/60 backdrop-blur-md rounded-3xl p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white/40 flex flex-col justify-between">
-    
     <div>
-      <!-- Encabezado de la tarjeta -->
       <div class="flex items-center justify-between mb-6">
         <div>
           <span class="text-xs font-semibold uppercase tracking-widest text-purple-400">
@@ -296,12 +395,9 @@
         </span>
       </div>
 
-      <!-- Lista iterada con @for sobre el Signal estilistasHoy() -->
       <div class="space-y-3.5">
         @for (estilista of estilistasHoy(); track estilista.id) {
           <div class="flex items-center justify-between gap-4 p-3.5 rounded-2xl bg-white/55 hover:bg-white/85 transition-all duration-200">
-            
-            <!-- Avatar + Nombre + Especialidad -->
             <div class="flex items-center gap-3.5 min-w-0">
               <div class="relative shrink-0">
                 <img
@@ -324,7 +420,6 @@
               </div>
             </div>
 
-            <!-- Badge de Estado (Disponible: Turquesa, En Sesión: Lila, En Descanso: Ámbar) -->
             <div class="flex flex-col items-end shrink-0">
               <span
                 [class]="getEstadoBadgeClasses(estilista.estado)"
@@ -341,88 +436,90 @@
                 </span>
               }
             </div>
-
           </div>
         }
       </div>
     </div>
 
-    <!-- Pie sutil -->
     <div class="mt-6 pt-4 border-t border-purple-100/50 flex items-center justify-between text-xs text-slate-400">
       <span>Turnos sincronizados con bloqueos de horario</span>
       <span class="text-purple-500 font-medium">09:00 AM – 07:00 PM</span>
     </div>
   </article>
 
-  <!-- ==================== 6. TARJETA: SERVICIOS POPULARES (2 cols) ==================== -->
+  <!-- ==================== 6. TARJETA: SERVICIOS MÁS SOLICITADOS (computed() - 2 cols) ==================== -->
   <article class="md:col-span-2 lg:col-span-2 bg-white/60 backdrop-blur-md rounded-3xl p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white/40 flex flex-col justify-between">
-    
     <div>
-      <!-- Encabezado -->
       <div class="flex items-center justify-between mb-6">
         <div>
           <span class="text-xs font-semibold uppercase tracking-widest text-purple-400">
             Tendencias del Estudio
           </span>
           <h2 class="text-lg font-semibold text-slate-800 mt-0.5">
-            Servicios Populares
+            Servicios Más Solicitados
           </h2>
         </div>
 
         <div class="w-10 h-10 rounded-2xl bg-purple-50/90 flex items-center justify-center text-purple-500">
-          <lucide-icon
-            [img]="icons.Sparkles"
-            [strokeWidth]="iconStrokeWidth"
-            class="w-5 h-5">
-          </lucide-icon>
+          <lucide-icon [img]="icons.Sparkles" [strokeWidth]="iconStrokeWidth" class="w-5 h-5"></lucide-icon>
         </div>
       </div>
 
-      <!-- Lista de 3 Servicios con barra de progreso redondeada (rounded-full) -->
-      <div class="space-y-6">
-        @for (servicio of serviciosPopulares(); track servicio.id) {
-          <div class="p-4 rounded-2xl bg-white/50">
-            <div class="flex items-center justify-between mb-2.5">
-              <div>
-                <h3 class="text-sm font-semibold text-slate-800">
-                  {{ servicio.nombre }}
-                </h3>
-                <span class="text-xs text-purple-400">
-                  {{ servicio.reservasMes }} servicios realizados este mes
+      @if (citaApi.loading()) {
+        <div class="space-y-4">
+          <div class="h-16 w-full animate-pulse bg-purple-100/40 rounded-2xl"></div>
+          <div class="h-16 w-full animate-pulse bg-purple-100/40 rounded-2xl"></div>
+        </div>
+      } @else if (serviciosMasSolicitados().length === 0) {
+        <div class="p-8 rounded-2xl bg-white/45 border border-purple-100/50 text-center">
+          <p class="text-xs text-slate-400">
+            Las barras de progreso se calcularán automáticamente cuando existan citas en la fecha seleccionada.
+          </p>
+        </div>
+      } @else {
+        <div class="space-y-5">
+          @for (servicio of serviciosMasSolicitados(); track servicio.nombre) {
+            <div class="p-4 rounded-2xl bg-white/50">
+              <div class="flex items-center justify-between mb-2.5">
+                <div>
+                  <h3 class="text-sm font-semibold text-slate-800">
+                    {{ servicio.nombre }}
+                  </h3>
+                  <span class="text-xs text-purple-400">
+                    {{ servicio.reservasCount }} reserva(s) en la jornada
+                  </span>
+                </div>
+
+                <span
+                  [class.text-teal-600]="servicio.acento === 'teal'"
+                  [class.text-purple-600]="servicio.acento === 'purple'"
+                  class="text-sm font-semibold">
+                  {{ servicio.porcentaje }}%
                 </span>
               </div>
 
-              <span
-                [class.text-teal-600]="servicio.acento === 'teal'"
-                [class.text-purple-600]="servicio.acento === 'purple'"
-                class="text-sm font-semibold">
-                {{ servicio.porcentaje }}%
-              </span>
-            </div>
-
-            <!-- Barra de progreso súper limpia y redondeada -->
-            <div class="w-full h-2.5 bg-slate-100/90 rounded-full overflow-hidden">
-              <div
-                [style.width.%]="servicio.porcentaje"
-                [class.bg-gradient-to-r]="true"
-                [class.from-teal-400]="servicio.acento === 'teal'"
-                [class.to-teal-500]="servicio.acento === 'teal'"
-                [class.from-purple-400]="servicio.acento === 'purple'"
-                [class.to-purple-500]="servicio.acento === 'purple'"
-                class="h-full rounded-full transition-all duration-500 ease-out">
+              <div class="w-full h-2.5 bg-slate-100/90 rounded-full overflow-hidden">
+                <div
+                  [style.width.%]="servicio.porcentaje"
+                  [class.bg-gradient-to-r]="true"
+                  [class.from-teal-400]="servicio.acento === 'teal'"
+                  [class.to-teal-500]="servicio.acento === 'teal'"
+                  [class.from-purple-400]="servicio.acento === 'purple'"
+                  [class.to-purple-500]="servicio.acento === 'purple'"
+                  class="h-full rounded-full transition-all duration-500 ease-out">
+                </div>
               </div>
             </div>
-          </div>
-        }
-      </div>
+          }
+        </div>
+      }
     </div>
 
-    <!-- Pie de tarjeta con destaque sutil en Ámbar -->
     <div class="mt-6 p-4 rounded-2xl bg-amber-50/60 border border-amber-200/40 flex items-center justify-between gap-3">
       <div class="flex items-center gap-3">
         <span class="w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0"></span>
         <p class="text-xs text-slate-600">
-          <strong class="font-semibold text-slate-800">Pestañas Volumen Ruso</strong> lidera la demanda de esta semana.
+          <strong class="font-semibold text-slate-800">{{ servicioLider() }}</strong> lidera la demanda de la fecha seleccionada.
         </p>
       </div>
       <span class="text-xs font-semibold text-teal-600 shrink-0">Top #1</span>
@@ -430,3 +527,86 @@
   </article>
 
 </section>
+
+<!-- ==================== MINI-MODAL GLASSMORPHISM: COMPLETAR CITA (45% / 50% COMISIÓN) ==================== -->
+@if (citaParaCompletar(); as citaModal) {
+  <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/30 backdrop-blur-sm">
+    <div class="w-full max-w-md bg-white/85 backdrop-blur-md rounded-3xl p-6 shadow-[0_8px_30px_rgb(0,0,0,0.12)] border border-white/60 space-y-5">
+
+      <div class="flex items-center justify-between">
+        <div class="w-11 h-11 rounded-2xl bg-teal-400/15 text-teal-600 flex items-center justify-center">
+          <lucide-icon [img]="icons.CheckCircle2" [strokeWidth]="iconStrokeWidth" class="w-5 h-5"></lucide-icon>
+        </div>
+        <button
+          type="button"
+          (click)="cerrarModalCompletar()"
+          class="p-2 rounded-full bg-white/70 text-slate-400 hover:text-slate-700 transition-colors">
+          <lucide-icon [img]="icons.X" [strokeWidth]="iconStrokeWidth" class="w-4 h-4"></lucide-icon>
+        </button>
+      </div>
+
+      <div>
+        <span class="text-[11px] font-semibold uppercase tracking-widest text-purple-400">
+          Cierre de Servicio
+        </span>
+        <h3 class="text-lg font-semibold text-slate-800 mt-0.5">
+          Completar cita de {{ citaModal.nombreClienta }}
+        </h3>
+        <p class="text-xs text-slate-500 mt-1">
+          {{ citaModal.nombreServicio }} • Valor: <strong>{{ formatearCOP(citaModal.valorFinal ?? citaModal.precioBase) }}</strong>
+        </p>
+      </div>
+
+      <!-- Toggle Glassmorphism: ¿Aplicó promoción o descuento? -->
+      <div class="p-4 rounded-2xl bg-white/75 border border-purple-100/70 flex items-center justify-between gap-4">
+        <div>
+          <p class="text-xs font-semibold text-slate-800">
+            ¿Aplicó promoción o descuento?
+          </p>
+          <span class="text-[11px] text-purple-400 block mt-0.5">
+            @if (aplicaPromocionModal()) {
+              Comisión especial del <strong class="text-teal-600">50%</strong> para {{ citaModal.nombreEstilista }}
+            } @else {
+              Comisión estándar del <strong class="text-purple-600">45%</strong> para {{ citaModal.nombreEstilista }}
+            }
+          </span>
+        </div>
+
+        <button
+          type="button"
+          role="switch"
+          [attr.aria-checked]="aplicaPromocionModal()"
+          (click)="togglePromocionModal()"
+          [class.bg-teal-400]="aplicaPromocionModal()"
+          [class.bg-slate-200]="!aplicaPromocionModal()"
+          class="relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full p-0.5 transition-colors duration-200 ease-in-out">
+          <span
+            [class.translate-x-5]="aplicaPromocionModal()"
+            [class.translate-x-0]="!aplicaPromocionModal()"
+            class="pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow-md transition duration-200 ease-in-out">
+          </span>
+        </button>
+      </div>
+
+      <div class="flex items-center justify-end gap-2.5 pt-2">
+        <button
+          type="button"
+          (click)="cerrarModalCompletar()"
+          class="px-4 py-2.5 rounded-full bg-white/80 hover:bg-white text-slate-600 text-xs font-semibold transition-all">
+          Cancelar
+        </button>
+        <button
+          type="button"
+          [disabled]="procesandoAccionId() === citaModal.id"
+          (click)="confirmarCompletarCita()"
+          class="px-5 py-2.5 rounded-full bg-teal-400 hover:bg-teal-500 disabled:opacity-50 text-white text-xs font-semibold shadow-sm flex items-center gap-2 transition-all">
+          @if (procesandoAccionId() === citaModal.id) {
+            <span class="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+          }
+          <span>Confirmar y Liquidar</span>
+        </button>
+      </div>
+
+    </div>
+  </div>
+}

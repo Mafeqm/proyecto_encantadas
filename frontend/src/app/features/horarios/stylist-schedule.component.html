@@ -1,0 +1,326 @@
+<div class="relative pb-12 space-y-6 max-w-4xl mx-auto">
+
+  <!-- Manchas difuminadas de acuarela en lila/rosa pálido -->
+  <div class="pointer-events-none fixed top-20 right-10 w-80 h-80 rounded-full bg-purple-300 blur-3xl opacity-30 -z-10"></div>
+  <div class="pointer-events-none fixed bottom-10 left-10 w-80 h-80 rounded-full bg-pink-200 blur-3xl opacity-30 -z-10"></div>
+
+  <!-- ==================== 1. CABECERA & SELECTOR CONDICIONAL DE ESTILISTA ==================== -->
+  <section class="bg-white/60 backdrop-blur-md rounded-3xl p-5 sm:p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white/40 space-y-4">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="flex items-center gap-3.5">
+        <div class="w-11 h-11 rounded-2xl bg-purple-500/10 text-purple-500 flex items-center justify-center shrink-0">
+          <lucide-icon
+            [img]="icons.CalendarOff"
+            [strokeWidth]="iconStrokeWidth"
+            class="w-5 h-5">
+          </lucide-icon>
+        </div>
+        <div>
+          <span class="text-[11px] font-semibold uppercase tracking-widest text-purple-400 block">
+            Disponibilidad en Tiempo Real
+          </span>
+          <h2 class="text-lg sm:text-xl font-semibold text-slate-800">
+            Gestión de Bloqueos de Horario
+          </h2>
+        </div>
+      </div>
+
+      <!-- Indicador de Rol Activo -->
+      <span class="self-start sm:self-auto inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white/80 text-purple-500 border border-purple-100/80 shadow-sm">
+        <lucide-icon [img]="icons.UserCheck" [strokeWidth]="iconStrokeWidth" class="w-3.5 h-3.5 text-teal-500"></lucide-icon>
+        @if (isAdmin()) {
+          <span>Modo Administradora</span>
+        } @else {
+          <span>Agenda de {{ authService.currentUser()?.nombre || estilistaSeleccionadaObj()?.nombre }}</span>
+        }
+      </span>
+    </div>
+
+    <!-- Si es ADMIN: Selector horizontal de estilistas para gestionar cualquier agenda -->
+    @if (isAdmin()) {
+      <div class="pt-2 border-t border-purple-100/60">
+        <p class="text-xs font-medium text-purple-400 mb-2.5">
+          Selecciona la especialista cuya agenda deseas administrar:
+        </p>
+        <div class="flex items-center gap-2.5 overflow-x-auto pb-1 -mx-1 px-1">
+          @for (est of estilistasDisponibles(); track est.id) {
+            <button
+              type="button"
+              (click)="seleccionarEstilista(est.id)"
+              [class.bg-teal-400]="estilistaActivaId() === est.id"
+              [class.text-white]="estilistaActivaId() === est.id"
+              [class.shadow-md]="estilistaActivaId() === est.id"
+              [class.bg-white/75]="estilistaActivaId() !== est.id"
+              [class.text-slate-700]="estilistaActivaId() !== est.id"
+              class="shrink-0 flex items-center gap-2.5 pl-2 pr-4 py-2 rounded-full text-xs font-semibold transition-all duration-200">
+              <img
+                [src]="est.avatarUrl"
+                [alt]="est.nombre"
+                class="w-7 h-7 rounded-full object-cover ring-2 ring-white" />
+              <span>{{ est.nombre }}</span>
+            </button>
+          }
+        </div>
+      </div>
+    }
+  </section>
+
+  <!-- ==================== 2. FORMULARIO RÁPIDO DE BLOQUEO (MOBILE-FIRST) ==================== -->
+  <section class="bg-white/60 backdrop-blur-md rounded-3xl p-5 sm:p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white/40 space-y-5">
+    <div>
+      <span class="text-[11px] font-semibold uppercase tracking-widest text-purple-400">
+        Nuevo Bloqueo
+      </span>
+      <h3 class="text-base font-semibold text-slate-800 mt-0.5">
+        Programar Ausencia o Pausa Operativa
+      </h3>
+      <p class="text-xs text-slate-400 mt-0.5">
+        Bloquea horas en segundos para que no puedan ser reservadas en la web pública.
+      </p>
+    </div>
+
+    <!-- Aviso Ámbar específico para 409 Conflict (Citas ya agendadas con clientas) -->
+    @if (conflicto409Mensaje(); as conflictoMsg) {
+      <div class="p-4 rounded-2xl bg-amber-50/90 border border-amber-300/80 flex items-start gap-3">
+        <lucide-icon
+          [img]="icons.AlertTriangle"
+          [strokeWidth]="iconStrokeWidth"
+          class="w-5 h-5 text-amber-500 shrink-0 mt-0.5">
+        </lucide-icon>
+        <div class="flex-1 text-xs text-amber-800 space-y-0.5">
+          <p class="font-semibold">Conflicto con citas agendadas (409)</p>
+          <p class="leading-relaxed">{{ conflictoMsg }}</p>
+        </div>
+        <button
+          type="button"
+          (click)="conflicto409Mensaje.set(null)"
+          class="text-amber-500 hover:text-amber-700 p-1">
+          <lucide-icon [img]="icons.X" [strokeWidth]="iconStrokeWidth" class="w-4 h-4"></lucide-icon>
+        </button>
+      </div>
+    }
+
+    <!-- Aviso de Éxito Turquesa -->
+    @if (exitoMensaje(); as okMsg) {
+      <div class="p-4 rounded-2xl bg-teal-50/90 border border-teal-200/80 flex items-start gap-3">
+        <lucide-icon
+          [img]="icons.CheckCircle2"
+          [strokeWidth]="iconStrokeWidth"
+          class="w-5 h-5 text-teal-600 shrink-0 mt-0.5">
+        </lucide-icon>
+        <p class="text-xs font-medium text-teal-800 flex-1 leading-relaxed">
+          {{ okMsg }}
+        </p>
+      </div>
+    }
+
+    <form [formGroup]="bloqueoForm" (ngSubmit)="guardarBloqueo()" class="space-y-5" novalidate>
+
+      <!-- Paso A: Selector de Fecha (No permite fechas pasadas) -->
+      <div>
+        <label for="fechaBloqueo" class="block text-xs font-semibold text-purple-500 mb-1.5 pl-1">
+          1. Fecha del Bloqueo
+        </label>
+        <div class="relative">
+          <lucide-icon
+            [img]="icons.Calendar"
+            [strokeWidth]="iconStrokeWidth"
+            class="w-4 h-4 text-purple-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none">
+          </lucide-icon>
+          <input
+            id="fechaBloqueo"
+            type="date"
+            [min]="fechaMinima"
+            formControlName="fecha"
+            class="w-full sm:w-64 pl-11 pr-4 py-3 rounded-2xl bg-white/70 border border-purple-100/80 text-sm font-medium text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-400 transition-all" />
+        </div>
+        @if (bloqueoForm.controls.fecha.hasError('fechaPasada')) {
+          <span class="block text-[11px] text-amber-600 font-medium mt-1 pl-1">
+            No puedes programar bloqueos en fechas pasadas.
+          </span>
+        }
+      </div>
+
+      <!-- Paso B: Atajos Rápidos (Píldoras seleccionables en Turquesa) -->
+      <div>
+        <span class="block text-xs font-semibold text-purple-500 mb-2 pl-1">
+          2. Franja Horaria (Atajos Rápidos)
+        </span>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          @for (atajo of atajos; track atajo.codigo) {
+            <button
+              type="button"
+              (click)="seleccionarAtajo(atajo)"
+              [class.bg-teal-400]="atajoSeleccionado() === atajo.codigo"
+              [class.text-white]="atajoSeleccionado() === atajo.codigo"
+              [class.shadow-md]="atajoSeleccionado() === atajo.codigo"
+              [class.bg-white/75]="atajoSeleccionado() !== atajo.codigo"
+              [class.text-slate-700]="atajoSeleccionado() !== atajo.codigo"
+              class="p-3 rounded-2xl text-left border border-white/60 transition-all duration-200 flex flex-col justify-between">
+              <span class="text-xs font-semibold block">
+                {{ atajo.etiqueta }}
+              </span>
+              <span
+                [class.text-teal-50]="atajoSeleccionado() === atajo.codigo"
+                [class.text-purple-400]="atajoSeleccionado() !== atajo.codigo"
+                class="text-[11px] mt-0.5 block">
+                {{ atajo.descripcion }}
+              </span>
+            </button>
+          }
+        </div>
+      </div>
+
+      <!-- Selectores de Hora Personalizados (09:00 a 19:00 en intervalos de 30 min) -->
+      @if (atajoSeleccionado() === 'PERSONALIZADO') {
+        <div class="p-4 rounded-2xl bg-white/55 border border-purple-100/70 grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="horaInicioSelect" class="block text-xs font-semibold text-purple-500 mb-1.5">
+              Hora de Inicio
+            </label>
+            <select
+              id="horaInicioSelect"
+              formControlName="horaInicio"
+              class="w-full px-4 py-3 rounded-2xl bg-white/90 border border-purple-100 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-400">
+              @for (hora of intervalosHorario; track hora) {
+                <option [value]="hora">{{ formatearHora12(hora) }} ({{ hora }})</option>
+              }
+            </select>
+          </div>
+
+          <div>
+            <label for="horaFinSelect" class="block text-xs font-semibold text-purple-500 mb-1.5">
+              Hora de Fin
+            </label>
+            <select
+              id="horaFinSelect"
+              formControlName="horaFin"
+              class="w-full px-4 py-3 rounded-2xl bg-white/90 border border-purple-100 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-400">
+              @for (hora of intervalosHorario; track hora) {
+                <option [value]="hora">{{ formatearHora12(hora) }} ({{ hora }})</option>
+              }
+            </select>
+          </div>
+        </div>
+      }
+
+      <!-- Mensajes de validación del rango 09:00–19:00 -->
+      @if (bloqueoForm.hasError('rangoInvalido')) {
+        <div class="p-3 rounded-2xl bg-amber-50/90 border border-amber-200/80 text-xs text-amber-800 font-medium">
+          La hora de inicio debe ser menor a la hora de finalización.
+        </div>
+      }
+      @if (bloqueoForm.hasError('fueraDeHorarioOperativo')) {
+        <div class="p-3 rounded-2xl bg-amber-50/90 border border-amber-200/80 text-xs text-amber-800 font-medium">
+          El bloqueo debe estar dentro del horario del salón (09:00 a 19:00).
+        </div>
+      }
+
+      <!-- Paso C: Campo Opcional Motivo -->
+      <div>
+        <label for="motivoInput" class="block text-xs font-semibold text-purple-500 mb-1.5 pl-1">
+          3. Motivo (Opcional)
+        </label>
+        <input
+          id="motivoInput"
+          type="text"
+          formControlName="motivo"
+          placeholder="Ej. Cita médica, Diligencia personal, Capacitación"
+          class="w-full px-4 py-3.5 rounded-2xl bg-white/70 border border-purple-100/80 text-sm text-slate-800 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-400 transition-all" />
+      </div>
+
+      <!-- Botón CTA Turquesa -->
+      <div class="pt-1">
+        <button
+          type="submit"
+          [disabled]="bloqueoService.loading() || bloqueoForm.invalid"
+          class="w-full sm:w-auto px-7 py-3.5 rounded-full bg-teal-400 hover:bg-teal-500 active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed
+                 text-white font-semibold text-xs sm:text-sm shadow-[0_10px_25px_-5px_rgba(45,212,191,0.5)]
+                 flex items-center justify-center gap-2 transition-all">
+          @if (bloqueoService.loading()) {
+            <span class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+            <span>Guardando bloqueo...</span>
+          } @else {
+            <lucide-icon [img]="icons.Plus" [strokeWidth]="iconStrokeWidth" class="w-4 h-4"></lucide-icon>
+            <span>
+              Bloquear {{ bloqueoForm.controls.horaInicio.value }} – {{ bloqueoForm.controls.horaFin.value }}
+            </span>
+          }
+        </button>
+      </div>
+
+    </form>
+  </section>
+
+  <!-- ==================== 3. LISTA DE BLOQUEOS ACTIVOS (ORDEN CRONOLÓGICO) ==================== -->
+  <section class="bg-white/60 backdrop-blur-md rounded-3xl p-5 sm:p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white/40 space-y-4">
+    <div class="flex items-center justify-between">
+      <div>
+        <span class="text-[11px] font-semibold uppercase tracking-widest text-purple-400">
+          Ausencias Programadas
+        </span>
+        <h3 class="text-base font-semibold text-slate-800 mt-0.5">
+          Bloqueos Activos
+        </h3>
+      </div>
+
+      <span class="px-3 py-1 rounded-full text-xs font-semibold bg-white/80 text-purple-500 shadow-sm">
+        {{ bloqueosActivos().length }} registro(s)
+      </span>
+    </div>
+
+    @if (bloqueoService.loading() && bloqueosActivos().length === 0) {
+      <div class="space-y-3">
+        <div class="h-20 w-full animate-pulse bg-purple-100/40 rounded-2xl"></div>
+        <div class="h-20 w-full animate-pulse bg-purple-100/40 rounded-2xl"></div>
+      </div>
+    } @else if (bloqueosActivos().length === 0) {
+      <div class="p-8 rounded-2xl bg-white/45 border border-purple-100/60 text-center space-y-1.5">
+        <p class="text-sm font-semibold text-slate-700">
+          Sin bloqueos de horario activos
+        </p>
+        <p class="text-xs text-slate-400">
+          Toda la jornada de 09:00 AM a 07:00 PM está habilitada para recibir reservas.
+        </p>
+      </div>
+    } @else {
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        @for (bloqueo of bloqueosActivos(); track bloqueo.id) {
+          <article class="p-4 rounded-2xl bg-white/75 border border-purple-100/70 flex items-start justify-between gap-3 hover:bg-white transition-all">
+            <div class="space-y-1 min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-purple-100/80 text-purple-700">
+                  {{ formatearFechaLegible(bloqueo.fecha) }}
+                </span>
+              </div>
+
+              <p class="text-sm font-semibold text-slate-800 flex items-center gap-1.5 pt-0.5">
+                <lucide-icon [img]="icons.Clock" [strokeWidth]="iconStrokeWidth" class="w-3.5 h-3.5 text-teal-500"></lucide-icon>
+                <span>{{ formatearHora12(bloqueo.horaInicio) }} – {{ formatearHora12(bloqueo.horaFin) }}</span>
+              </p>
+
+              <p class="text-xs text-slate-500 truncate">
+                {{ bloqueo.motivo || 'Ausencia programada' }}
+              </p>
+            </div>
+
+            <!-- Botón discreto de papelera (Lucide Trash2) para eliminar y liberar las horas -->
+            <button
+              type="button"
+              (click)="eliminarBloqueo(bloqueo)"
+              [disabled]="eliminandoId() === bloqueo.id"
+              title="Eliminar bloqueo y liberar horario"
+              class="p-2.5 rounded-xl bg-white/80 hover:bg-amber-50 text-slate-400 hover:text-amber-600 transition-colors shrink-0">
+              <lucide-icon
+                [img]="icons.Trash2"
+                [strokeWidth]="iconStrokeWidth"
+                class="w-4 h-4">
+              </lucide-icon>
+            </button>
+          </article>
+        }
+      </div>
+    }
+  </section>
+
+</div>

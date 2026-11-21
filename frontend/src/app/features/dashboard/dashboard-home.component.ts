@@ -1,5 +1,14 @@
-import { Component, signal, computed } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  signal,
+  computed,
+  effect,
+  inject,
+  untracked
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   LucideAngularModule,
   CalendarCheck,
@@ -10,8 +19,15 @@ import {
   ArrowUpRight,
   Award,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  Check,
+  X,
+  AlertTriangle,
+  CheckCircle2,
+  Percent
 } from 'lucide-angular';
+import { CitaApiService } from '../../core/services/cita-api.service';
+import { CitaResponse, EstadoCitaCodigo } from '../../core/models/cita.model';
 
 export type EstadoEstilista = 'Disponible' | 'En Sesión' | 'En Descanso';
 
@@ -25,28 +41,22 @@ export interface EstilistaHoy {
 }
 
 export interface ServicioPopular {
-  id: number;
   nombre: string;
-  reservasMes: number;
+  reservasCount: number;
   porcentaje: number;
   acento: 'teal' | 'purple';
 }
 
-export interface CitaDiaria {
-  id: number;
-  hora: string;
-  duracion: string;
-  nombreClienta: string;
-  servicio: string;
-  nombreEstilista: string;
-  avatarEstilista: string;
-  dia: number;
-}
-
 export interface DiaCalendario {
   numero: number | null;
+  fechaIso: string | null;
   tieneCitas?: boolean;
   tipoIndicador?: 'amber' | 'teal';
+}
+
+export interface ToastDashboard {
+  tipo: 'success' | 'error';
+  mensaje: string;
 }
 
 @Component({
@@ -56,7 +66,9 @@ export interface DiaCalendario {
   templateUrl: './dashboard-home.component.html'
 })
 export class DashboardHomeComponent {
-  // Íconos de Lucide con trazo fino (stroke-width="1.5")
+  private readonly destroyRef = inject(DestroyRef);
+  readonly citaApi = inject(CitaApiService);
+
   readonly icons = {
     CalendarCheck,
     TrendingUp,
@@ -66,119 +78,131 @@ export class DashboardHomeComponent {
     ArrowUpRight,
     Award,
     ChevronLeft,
-    ChevronRight
+    ChevronRight,
+    Check,
+    X,
+    AlertTriangle,
+    CheckCircle2,
+    Percent
   };
 
   readonly iconStrokeWidth = 1.5;
 
-  // ==================== 1. SIGNALS: KPIs SUPERIORES ====================
-  readonly reservasHoy = signal<number>(28);
-  readonly crecimientoReservas = signal<string>('+12%');
-  readonly ingresosDia = signal<string>('$1,840.000');
+  private readonly copFormatter = new Intl.NumberFormat('es-CO', {
+    style: 'currency',
+    currency: 'COP',
+    maximumFractionDigits: 0,
+    minimumFractionDigits: 0
+  });
 
-  // ==================== 2. SIGNAL: MINI CALENDARIO INTERACTIVO ====================
-  readonly mesActual = signal<string>('Noviembre 2026');
+  // ==================== 1. MINI CALENDARIO Y FECHA SELECCIONADA (effect) ====================
+  private readonly fechaHoy = new Date();
+  readonly anioActual = signal<number>(this.fechaHoy.getFullYear());
+  readonly mesIndexActual = signal<number>(this.fechaHoy.getMonth()); // 0-11
+  readonly selectedDate = signal<string>(this.toIsoDate(this.fechaHoy));
+
   readonly diasSemana = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
 
-  // Signal del Día Seleccionado (por defecto día 6)
-  readonly diaSeleccionado = signal<number>(6);
+  readonly mesActualLabel = computed<string>(() => {
+    const nombresMeses = [
+      'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+      'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
+    ];
+    return `${nombresMeses[this.mesIndexActual()]} ${this.anioActual()}`;
+  });
 
-  // Cuadrícula de días del mes con indicadores (dots) de citas agendadas
-  readonly diasCalendario = signal<DiaCalendario[]>([
-    { numero: 1 },
-    { numero: 2, tieneCitas: true, tipoIndicador: 'teal' },
-    { numero: 3, tieneCitas: true, tipoIndicador: 'amber' },
-    { numero: 4 },
-    { numero: 5, tieneCitas: true, tipoIndicador: 'teal' },
-    { numero: 6, tieneCitas: true, tipoIndicador: 'amber' },
-    { numero: 7, tieneCitas: true, tipoIndicador: 'teal' },
-    { numero: 8 },
-    { numero: 9, tieneCitas: true, tipoIndicador: 'teal' },
-    { numero: 10 },
-    { numero: 11, tieneCitas: true, tipoIndicador: 'amber' },
-    { numero: 12, tieneCitas: true, tipoIndicador: 'teal' },
-    { numero: 13 },
-    { numero: 14, tieneCitas: true, tipoIndicador: 'amber' },
-    { numero: 15 },
-    { numero: 16, tieneCitas: true, tipoIndicador: 'teal' },
-    { numero: 17 },
-    { numero: 18, tieneCitas: true, tipoIndicador: 'teal' },
-    { numero: 19, tieneCitas: true, tipoIndicador: 'amber' },
-    { numero: 20, tieneCitas: true, tipoIndicador: 'teal' },
-    { numero: 21, tieneCitas: true, tipoIndicador: 'amber' },
-    { numero: 22 },
-    { numero: 23, tieneCitas: true, tipoIndicador: 'teal' },
-    { numero: 24 },
-    { numero: 25, tieneCitas: true, tipoIndicador: 'amber' },
-    { numero: 26 },
-    { numero: 27, tieneCitas: true, tipoIndicador: 'teal' },
-    { numero: 28, tieneCitas: true, tipoIndicador: 'amber' },
-    { numero: 29 },
-    { numero: 30, tieneCitas: true, tipoIndicador: 'teal' },
-  ]);
+  readonly diaSeleccionadoNumero = computed<number>(() => {
+    const partes = this.selectedDate().split('-');
+    return Number(partes[2] ?? this.fechaHoy.getDate());
+  });
 
-  // Función interactiva para actualizar el Signal del Día Seleccionado
-  seleccionarDia(dia: number | null): void {
-    if (dia !== null) {
-      this.diaSeleccionado.set(dia);
+  readonly diasCalendario = computed<DiaCalendario[]>(() => {
+    const anio = this.anioActual();
+    const mes = this.mesIndexActual();
+    const primerDiaSemana = new Date(anio, mes, 1).getDay();
+    const totalDiasMes = new Date(anio, mes + 1, 0).getDate();
+
+    const celdas: DiaCalendario[] = [];
+    for (let i = 0; i < primerDiaSemana; i++) {
+      celdas.push({ numero: null, fechaIso: null });
     }
-  }
 
-  // ==================== 3. SIGNAL: CITAS DIARIAS (Daily Appointments) ====================
-  readonly citasDiarias = signal<CitaDiaria[]>([
-    {
-      id: 1,
-      hora: '09:30 AM',
-      duracion: '120 min',
-      nombreClienta: 'Lucía Fernández',
-      servicio: 'Balayage',
-      nombreEstilista: 'Isabela Vargas',
-      avatarEstilista: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=200&q=80',
-      dia: 6
-    },
-    {
-      id: 2,
-      hora: '10:30 AM',
-      duracion: '75 min',
-      nombreClienta: 'Paula Andrea Gómez',
-      servicio: 'Manicure Semipermanente',
-      nombreEstilista: 'Camila Restrepo',
-      avatarEstilista: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=200&q=80',
-      dia: 6
-    },
-    {
-      id: 3,
-      hora: '11:45 AM',
-      duracion: '90 min',
-      nombreClienta: 'Daniela Ospina',
-      servicio: 'Pestañas Volumen Ruso',
-      nombreEstilista: 'Valentina Morales',
-      avatarEstilista: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80',
-      dia: 6
-    },
-    {
-      id: 4,
-      hora: '02:15 PM',
-      duracion: '150 min',
-      nombreClienta: 'Carolina Jaramillo',
-      servicio: 'Micropigmentación',
-      nombreEstilista: 'Sofía Mendoza',
-      avatarEstilista: 'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=200&q=80',
-      dia: 6
-    },
-    {
-      id: 5,
-      hora: '04:00 PM',
-      duracion: '60 min',
-      nombreClienta: 'Natalia Echeverri',
-      servicio: 'Laminado de Cejas',
-      nombreEstilista: 'Mariana Duarte',
-      avatarEstilista: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=200&q=80',
-      dia: 6
+    for (let dia = 1; dia <= totalDiasMes; dia++) {
+      const mm = String(mes + 1).padStart(2, '0');
+      const dd = String(dia).padStart(2, '0');
+      const fechaIso = `${anio}-${mm}-${dd}`;
+      const esPar = dia % 2 === 0;
+      const esMultiploTres = dia % 3 === 0;
+
+      celdas.push({
+        numero: dia,
+        fechaIso,
+        tieneCitas: esPar || esMultiploTres,
+        tipoIndicador: esMultiploTres ? 'amber' : 'teal'
+      });
     }
-  ]);
 
-  // ==================== 4. SIGNAL: ESTADO DE ESTILISTAS (Stylists Today) ====================
+    return celdas;
+  });
+
+  // ==================== 2. CITAS DEL DÍA Y KPIs DINÁMICOS CON computed() ====================
+  readonly citasDelDia = this.citaApi.citasDelDia;
+
+  /** Total de reservas del día */
+  readonly totalReservasDia = computed<number>(() => this.citasDelDia().length);
+
+  /** Ingresos totales del día (suma de valorFinal o precioBase en citas COMPLETADA / CONFIRMADA) */
+  readonly ingresosTotalesDia = computed<number>(() =>
+    this.citasDelDia()
+      .filter(c => c.estado === 'COMPLETADA' || c.estado === 'CONFIRMADA')
+      .reduce((acc, c) => acc + (c.valorFinal ?? c.precioBase ?? 0), 0)
+  );
+
+  /** Total de comisiones acumuladas de estilistas en el día */
+  readonly comisionesTotalesDia = computed<number>(() =>
+    this.citasDelDia()
+      .filter(c => c.estado === 'COMPLETADA')
+      .reduce((acc, c) => acc + (c.comisionEstilista ?? 0), 0)
+  );
+
+  /** Conteo de servicios más solicitados para alimentar las barras de progreso */
+  readonly serviciosMasSolicitados = computed<ServicioPopular[]>(() => {
+    const citas = this.citasDelDia();
+    if (citas.length === 0) {
+      return [];
+    }
+
+    const conteo = new Map<string, number>();
+    for (const cita of citas) {
+      const nombre = cita.nombreServicio || 'Servicio Encantadas';
+      conteo.set(nombre, (conteo.get(nombre) ?? 0) + 1);
+    }
+
+    const total = citas.length;
+    return Array.from(conteo.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 4)
+      .map(([nombre, reservasCount], index) => ({
+        nombre,
+        reservasCount,
+        porcentaje: Math.min(100, Math.round((reservasCount / total) * 100)),
+        acento: index % 2 === 0 ? 'teal' : 'purple'
+      }));
+  });
+
+  readonly servicioLider = computed<string>(() => {
+    const top = this.serviciosMasSolicitados();
+    return top.length > 0 ? top[0].nombre : 'Sin registros en esta fecha';
+  });
+
+  // ==================== 3. MODALES DE ACCIONES RÁPIDAS Y TOAST ====================
+  readonly citaParaCompletar = signal<CitaResponse | null>(null);
+  readonly aplicaPromocionModal = signal<boolean>(false);
+  readonly citaParaCancelarId = signal<number | null>(null);
+  readonly procesandoAccionId = signal<number | null>(null);
+  readonly toast = signal<ToastDashboard | null>(null);
+
+  // ==================== 4. ESTADO DE ESTILISTAS ====================
   readonly estilistasHoy = signal<EstilistaHoy[]>([
     {
       id: 1,
@@ -186,7 +210,7 @@ export class DashboardHomeComponent {
       especialidad: 'Especialista en Mirada & Pestañas',
       avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80',
       estado: 'En Sesión',
-      proximaHora: 'Libre 11:30 AM'
+      proximaHora: 'Turno activo'
     },
     {
       id: 2,
@@ -202,18 +226,10 @@ export class DashboardHomeComponent {
       especialidad: 'Micropigmentación & Cejas',
       avatarUrl: 'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=200&q=80',
       estado: 'En Sesión',
-      proximaHora: 'Libre 12:15 PM'
+      proximaHora: 'Turno activo'
     },
     {
       id: 4,
-      nombre: 'Isabela Vargas',
-      especialidad: 'Colorimetría & Balayage',
-      avatarUrl: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=200&q=80',
-      estado: 'En Descanso',
-      proximaHora: 'Regresa 02:00 PM'
-    },
-    {
-      id: 5,
       nombre: 'Mariana Duarte',
       especialidad: 'Manicura Rusa & Spa',
       avatarUrl: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=200&q=80',
@@ -222,34 +238,187 @@ export class DashboardHomeComponent {
     }
   ]);
 
-  readonly estilistasDisponiblesCount = computed(
+  readonly estilistasDisponiblesCount = computed<number>(
     () => this.estilistasHoy().filter(e => e.estado === 'Disponible').length
   );
 
-  // ==================== 5. SIGNAL: SERVICIOS POPULARES ====================
-  readonly serviciosPopulares = signal<ServicioPopular[]>([
-    {
-      id: 1,
-      nombre: 'Pestañas Volumen Ruso',
-      reservasMes: 142,
-      porcentaje: 88,
-      acento: 'teal'
-    },
-    {
-      id: 2,
-      nombre: 'Uñas Semipermanentes',
-      reservasMes: 118,
-      porcentaje: 74,
-      acento: 'purple'
-    },
-    {
-      id: 3,
-      nombre: 'Micropigmentación',
-      reservasMes: 86,
-      porcentaje: 56,
-      acento: 'teal'
+  constructor() {
+    /**
+     * Effect reactivo: cada vez que selectedDate cambia en el Mini Calendario,
+     * invoca CitaApiService.obtenerCitasPorFecha(fecha) y actualiza las citas del día.
+     */
+    effect(() => {
+      const fecha = this.selectedDate();
+      untracked(() => {
+        this.cargarCitasDeFecha(fecha);
+      });
+    });
+  }
+
+  private cargarCitasDeFecha(fecha: string): void {
+    this.citaApi
+      .obtenerCitasPorFecha(fecha)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        error: () => {
+          this.mostrarToast(
+            'error',
+            `No fue posible obtener las citas del ${fecha}. Verifica la conexión con el servidor.`
+          );
+        }
+      });
+  }
+
+  seleccionarDia(dia: DiaCalendario): void {
+    if (dia.fechaIso) {
+      this.selectedDate.set(dia.fechaIso);
     }
-  ]);
+  }
+
+  cambiarMes(delta: number): void {
+    let nuevoMes = this.mesIndexActual() + delta;
+    let nuevoAnio = this.anioActual();
+
+    if (nuevoMes < 0) {
+      nuevoMes = 11;
+      nuevoAnio--;
+    } else if (nuevoMes > 11) {
+      nuevoMes = 0;
+      nuevoAnio++;
+    }
+
+    this.mesIndexActual.set(nuevoMes);
+    this.anioActual.set(nuevoAnio);
+
+    const mm = String(nuevoMes + 1).padStart(2, '0');
+    this.selectedDate.set(`${nuevoAnio}-${mm}-01`);
+  }
+
+  // ==================== ACCIÓN 1: COMPLETAR CITA (MINI-MODAL GLASSMORPHISM) ====================
+  abrirModalCompletar(cita: CitaResponse): void {
+    this.citaParaCompletar.set(cita);
+    this.aplicaPromocionModal.set(Boolean(cita.enPromocion));
+  }
+
+  cerrarModalCompletar(): void {
+    this.citaParaCompletar.set(null);
+    this.aplicaPromocionModal.set(false);
+  }
+
+  togglePromocionModal(): void {
+    this.aplicaPromocionModal.update(v => !v);
+  }
+
+  confirmarCompletarCita(): void {
+    const cita = this.citaParaCompletar();
+    if (!cita) return;
+
+    const enPromocion = this.aplicaPromocionModal();
+    this.procesandoAccionId.set(cita.id);
+
+    this.citaApi
+      .completarCita(cita.id, enPromocion, cita.valorFinal ?? cita.precioBase)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.procesandoAccionId.set(null);
+          this.cerrarModalCompletar();
+          this.mostrarToast(
+            'success',
+            `Cita de ${cita.nombreClienta} completada (${enPromocion ? '50%' : '45%'} comisión aplicada).`
+          );
+        },
+        error: () => {
+          this.procesandoAccionId.set(null);
+          this.mostrarToast(
+            'error',
+            this.citaApi.error() ?? 'No fue posible completar la cita.'
+          );
+        }
+      });
+  }
+
+  // ==================== ACCIÓN 2: CANCELAR POR RETRASO (CONFIRMACIÓN RÁPIDA) ====================
+  solicitarCancelarPorRetraso(id: number): void {
+    this.citaParaCancelarId.set(id);
+  }
+
+  abortarCancelacion(): void {
+    this.citaParaCancelarId.set(null);
+  }
+
+  confirmarCancelarPorRetraso(cita: CitaResponse): void {
+    this.procesandoAccionId.set(cita.id);
+
+    this.citaApi
+      .cancelarPorRetraso(cita.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.procesandoAccionId.set(null);
+          this.citaParaCancelarId.set(null);
+          this.mostrarToast(
+            'success',
+            `La cita de ${cita.nombreClienta} fue marcada como Cancelada por retraso.`
+          );
+        },
+        error: () => {
+          this.procesandoAccionId.set(null);
+          this.mostrarToast(
+            'error',
+            this.citaApi.error() ?? 'No se pudo cancelar la cita por retraso.'
+          );
+        }
+      });
+  }
+
+  // ==================== UTILIDADES DE FORMATO Y ESTILO ====================
+  formatearCOP(valor: number | null | undefined): string {
+    return this.copFormatter.format(valor ?? 0).replace(/\s+/g, '');
+  }
+
+  formatearHora(horaStr: string): string {
+    if (!horaStr) return '';
+    const limpia = horaStr.includes('T')
+      ? horaStr.split('T')[1].substring(0, 5)
+      : horaStr.substring(0, 5);
+    const [hStr, mStr] = limpia.split(':');
+    const h = Number(hStr);
+    if (Number.isNaN(h)) return horaStr;
+    const sufijo = h >= 12 ? 'PM' : 'AM';
+    const h12 = h % 12 || 12;
+    return `${h12.toString().padStart(2, '0')}:${mStr} ${sufijo}`;
+  }
+
+  esCitaAccionable(estado: EstadoCitaCodigo): boolean {
+    return estado === 'PENDIENTE' || estado === 'CONFIRMADA';
+  }
+
+  getEstadoCitaLabel(estado: EstadoCitaCodigo): string {
+    switch (estado) {
+      case 'PENDIENTE':
+        return 'Pendiente';
+      case 'CONFIRMADA':
+        return 'Confirmada';
+      case 'COMPLETADA':
+        return 'Completada';
+      case 'CANCELADA_POR_RETRASO':
+        return 'Cancelada por retraso';
+    }
+  }
+
+  getEstadoCitaBadgeClasses(estado: EstadoCitaCodigo): string {
+    switch (estado) {
+      case 'COMPLETADA':
+        return 'bg-teal-100/85 text-teal-700 ring-1 ring-teal-500/20';
+      case 'CONFIRMADA':
+        return 'bg-purple-100/85 text-purple-700 ring-1 ring-purple-500/20';
+      case 'PENDIENTE':
+        return 'bg-amber-100/85 text-amber-700 ring-1 ring-amber-500/20';
+      case 'CANCELADA_POR_RETRASO':
+        return 'bg-rose-100/85 text-rose-700 ring-1 ring-rose-500/20';
+    }
+  }
 
   getEstadoBadgeClasses(estado: EstadoEstilista): string {
     switch (estado) {
@@ -271,5 +440,25 @@ export class DashboardHomeComponent {
       case 'En Descanso':
         return 'bg-amber-400';
     }
+  }
+
+  mostrarToast(tipo: 'success' | 'error', mensaje: string): void {
+    this.toast.set({ tipo, mensaje });
+    setTimeout(() => {
+      if (this.toast()?.mensaje === mensaje) {
+        this.toast.set(null);
+      }
+    }, 4500);
+  }
+
+  cerrarToast(): void {
+    this.toast.set(null);
+  }
+
+  private toIsoDate(date: Date): string {
+    const yyyy = date.getFullYear();
+    const mm = String(date.getMonth() + 1).padStart(2, '0');
+    const dd = String(date.getDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
   }
 }

@@ -1,8 +1,42 @@
-<div class="min-h-screen bg-slate-50 text-slate-700 font-sans relative overflow-x-hidden pb-32">
+<div class="min-h-screen bg-slate-50 text-slate-700 font-sans relative overflow-x-hidden pb-36">
 
   <!-- Halos de luz ambiental estilo Cupertino -->
   <div class="pointer-events-none fixed -top-24 -left-24 w-80 h-80 rounded-full bg-purple-300/20 blur-3xl"></div>
   <div class="pointer-events-none fixed top-1/2 -right-24 w-80 h-80 rounded-full bg-teal-300/15 blur-3xl"></div>
+
+  <!-- ==================== TOAST FLOTANTE DE NOTIFICACIÓN ==================== -->
+  @if (toast(); as notificacion) {
+    <div class="fixed top-4 right-4 left-4 sm:left-auto sm:w-96 z-50 animate-fade-in">
+      <div
+        [class.border-teal-300/70]="notificacion.tipo === 'success'"
+        [class.border-amber-300/80]="notificacion.tipo === 'error'"
+        class="bg-white/85 backdrop-blur-md rounded-2xl p-4 shadow-[0_8px_30px_rgb(0,0,0,0.08)] border flex items-start gap-3">
+        <div
+          [class.bg-teal-100]="notificacion.tipo === 'success'"
+          [class.text-teal-600]="notificacion.tipo === 'success'"
+          [class.bg-amber-100]="notificacion.tipo === 'error'"
+          [class.text-amber-600]="notificacion.tipo === 'error'"
+          class="w-8 h-8 rounded-xl flex items-center justify-center shrink-0">
+          <lucide-icon
+            [img]="notificacion.tipo === 'success' ? icons.CheckCircle2 : icons.AlertTriangle"
+            [strokeWidth]="iconStrokeWidth"
+            class="w-4 h-4">
+          </lucide-icon>
+        </div>
+
+        <p class="text-xs font-medium text-slate-700 flex-1 pt-1">
+          {{ notificacion.mensaje }}
+        </p>
+
+        <button
+          type="button"
+          (click)="cerrarToast()"
+          class="text-slate-400 hover:text-slate-600 p-1 rounded-lg transition-colors">
+          <lucide-icon [img]="icons.X" [strokeWidth]="iconStrokeWidth" class="w-4 h-4"></lucide-icon>
+        </button>
+      </div>
+    </div>
+  }
 
   <!-- Contenedor Mobile-First (centrado y estilizado en pantallas grandes) -->
   <div class="relative z-10 max-w-lg mx-auto px-4 pt-6 space-y-6">
@@ -35,7 +69,7 @@
         </a>
       </div>
 
-      <!-- Carrusel horizontal (flex overflow-x-auto snap-x) para el portafolio -->
+      <!-- Carrusel horizontal para el portafolio -->
       <div class="flex gap-3.5 overflow-x-auto snap-x snap-mandatory pb-2 -mx-1 px-1 scrollbar-none">
         @for (item of portafolio(); track item.id) {
           <div class="snap-center shrink-0 w-60 h-36 relative rounded-2xl overflow-hidden shadow-sm group">
@@ -56,7 +90,7 @@
       </div>
     </header>
 
-    <!-- ==================== 2. SELECCIÓN DE SERVICIO (CATEGORÍAS) ==================== -->
+    <!-- ==================== 2. SELECCIÓN DE SERVICIO (CATÁLOGO REAL POR CATEGORÍA) ==================== -->
     <section class="bg-white/60 backdrop-blur-md rounded-3xl p-5 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white/40 space-y-4">
       <div class="flex items-center justify-between">
         <div>
@@ -72,7 +106,7 @@
         </span>
       </div>
 
-      <!-- Píldoras seleccionables de Categorías: Uñas, Cejas, Pestañas -->
+      <!-- Píldoras seleccionables de Categorías: Uñas, Cejas y Rostro, Pestañas -->
       <div class="flex items-center gap-2 overflow-x-auto pb-1">
         @for (cat of categorias(); track cat) {
           <button
@@ -89,32 +123,66 @@
         }
       </div>
 
-      <!-- Tarjetas compactas de servicios dentro de la categoría activa -->
-      <div class="space-y-2.5 pt-1">
-        @for (srv of serviciosDeCategoria(); track srv.id) {
-          <button
-            type="button"
-            (click)="seleccionarServicio(srv)"
-            [class.ring-2]="servicioSeleccionado().id === srv.id"
-            [class.ring-teal-400]="servicioSeleccionado().id === srv.id"
-            [class.bg-white/90]="servicioSeleccionado().id === srv.id"
-            [class.bg-white/50]="servicioSeleccionado().id !== srv.id"
-            class="w-full p-3.5 rounded-2xl flex items-center justify-between text-left transition-all">
-            <div>
-              <p class="text-sm font-semibold text-slate-800">{{ srv.nombre }}</p>
-              <span class="text-xs text-purple-400">{{ srv.duracionMinutos }} min</span>
-            </div>
-            <div class="text-right">
-              <span class="text-sm font-bold text-slate-800">
-                {{ srv.precio | currency:'COP':'symbol-narrow':'1.0-0' }}
-              </span>
-              @if (servicioSeleccionado().id === srv.id) {
-                <span class="block text-[10px] font-semibold text-teal-600">Seleccionado</span>
-              }
-            </div>
-          </button>
-        }
-      </div>
+      <!-- Skeletons Translúcidos mientras carga el catálogo -->
+      @if (servicioApi.loading()) {
+        <div class="space-y-2.5 pt-1">
+          <div class="h-16 w-full animate-pulse bg-purple-100/40 rounded-2xl"></div>
+          <div class="h-16 w-full animate-pulse bg-purple-100/40 rounded-2xl"></div>
+          <div class="h-16 w-full animate-pulse bg-purple-100/40 rounded-2xl"></div>
+        </div>
+      } @else if (serviciosDeCategoria().length === 0) {
+        <!-- Estado vacío limpio -->
+        <div class="p-6 rounded-2xl bg-white/50 text-center space-y-1.5 border border-purple-100/50">
+          <p class="text-sm font-medium text-slate-700">
+            Sin servicios registrados en esta categoría
+          </p>
+          <p class="text-xs text-slate-400">
+            Selecciona otra categoría o vuelve a intentarlo en unos instantes.
+          </p>
+        </div>
+      } @else {
+        <!-- Lista real de servicios con badge de tipoAplicacion, duracionMinutos y precio COP -->
+        <div class="space-y-2.5 pt-1">
+          @for (srv of serviciosDeCategoria(); track srv.id) {
+            <button
+              type="button"
+              (click)="seleccionarServicio(srv)"
+              [class.ring-2]="servicioSeleccionado()?.id === srv.id"
+              [class.ring-teal-400]="servicioSeleccionado()?.id === srv.id"
+              [class.bg-white/90]="servicioSeleccionado()?.id === srv.id"
+              [class.bg-white/50]="servicioSeleccionado()?.id !== srv.id"
+              class="w-full p-3.5 rounded-2xl flex items-center justify-between text-left transition-all gap-3">
+              <div class="min-w-0">
+                <div class="flex items-center flex-wrap gap-2">
+                  <p class="text-sm font-semibold text-slate-800 truncate">
+                    {{ srv.nombreServicio }}
+                  </p>
+                  <span
+                    [class]="getBadgeTipoAplicacionClasses(srv.tipoAplicacion)"
+                    class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold">
+                    {{ srv.tipoAplicacion }}
+                  </span>
+                </div>
+                <span class="inline-flex items-center gap-1 text-xs text-purple-400 mt-1">
+                  <lucide-icon [img]="icons.Clock" [strokeWidth]="iconStrokeWidth" class="w-3.5 h-3.5"></lucide-icon>
+                  {{ srv.duracionMinutos }} min
+                </span>
+              </div>
+
+              <div class="text-right shrink-0">
+                <span class="text-sm font-bold text-slate-800">
+                  {{ formatearCOP(srv.precio) }}
+                </span>
+                @if (servicioSeleccionado()?.id === srv.id) {
+                  <span class="block text-[10px] font-semibold text-teal-600 mt-0.5">
+                    Seleccionado
+                  </span>
+                }
+              </div>
+            </button>
+          }
+        </div>
+      }
     </section>
 
     <!-- ==================== 3. SELECCIÓN DE ESTILISTA ==================== -->
@@ -128,73 +196,84 @@
         </h2>
       </div>
 
-      <!-- Scroll horizontal de avatares (Primer ítem: "Cualquiera disponible" con estrella/varita Ámbar) -->
-      <div class="flex items-stretch gap-3 overflow-x-auto pb-2 -mx-1 px-1">
-        @for (est of estilistas(); track est.id) {
-          <button
-            type="button"
-            (click)="seleccionarEstilista(est.id)"
-            [class.ring-2]="estilistaSeleccionadaId() === est.id"
-            [class.ring-teal-400]="estilistaSeleccionadaId() === est.id"
-            [class.bg-white/90]="estilistaSeleccionadaId() === est.id"
-            [class.bg-white/50]="estilistaSeleccionadaId() !== est.id"
-            class="shrink-0 w-28 p-3 rounded-2xl flex flex-col items-center text-center justify-between transition-all duration-200">
-            
-            @if (est.esGenerica) {
-              <!-- Avatar genérico con ícono Dorado/Ámbar -->
-              <div class="w-14 h-14 rounded-full bg-amber-50 border border-amber-200/70 flex items-center justify-center mb-2 shadow-inner">
-                <lucide-icon
-                  [img]="icons.Sparkles"
-                  [strokeWidth]="iconStrokeWidth"
-                  class="w-6 h-6 text-amber-400">
-                </lucide-icon>
-              </div>
-            } @else {
-              <img
-                [src]="est.avatarUrl"
-                [alt]="est.nombre"
-                class="w-14 h-14 rounded-full object-cover mb-2 ring-2 ring-white shadow-sm" />
-            }
+      @if (servicioApi.loadingEstilistas()) {
+        <div class="flex gap-3 overflow-x-hidden">
+          <div class="w-28 h-28 shrink-0 animate-pulse bg-purple-100/40 rounded-2xl"></div>
+          <div class="w-28 h-28 shrink-0 animate-pulse bg-purple-100/40 rounded-2xl"></div>
+          <div class="w-28 h-28 shrink-0 animate-pulse bg-purple-100/40 rounded-2xl"></div>
+        </div>
+      } @else {
+        <!-- Scroll horizontal de avatares ("Cualquiera disponible" fija con id: null) -->
+        <div class="flex items-stretch gap-3 overflow-x-auto pb-2 -mx-1 px-1">
+          @for (est of estilistasOpciones(); track est.id) {
+            <button
+              type="button"
+              (click)="seleccionarEstilista(est.id)"
+              [class.ring-2]="estilistaSeleccionada() === est.id"
+              [class.ring-teal-400]="estilistaSeleccionada() === est.id"
+              [class.bg-white/90]="estilistaSeleccionada() === est.id"
+              [class.bg-white/50]="estilistaSeleccionada() !== est.id"
+              class="shrink-0 w-28 p-3 rounded-2xl flex flex-col items-center text-center justify-between transition-all duration-200">
+              @if (est.esGenerica) {
+                <div class="w-14 h-14 rounded-full bg-amber-50 border border-amber-200/70 flex items-center justify-center mb-2 shadow-inner">
+                  <lucide-icon
+                    [img]="icons.Sparkles"
+                    [strokeWidth]="iconStrokeWidth"
+                    class="w-6 h-6 text-amber-400">
+                  </lucide-icon>
+                </div>
+              } @else {
+                <img
+                  [src]="est.avatarUrl"
+                  [alt]="est.nombre"
+                  class="w-14 h-14 rounded-full object-cover mb-2 ring-2 ring-white shadow-sm" />
+              }
 
-            <div>
-              <p class="text-xs font-semibold text-slate-800 leading-tight">
-                {{ est.nombre }}
-              </p>
-              <span class="block text-[10px] text-purple-400 mt-0.5">
-                {{ est.rol }}
-              </span>
-            </div>
-          </button>
-        }
-      </div>
+              <div>
+                <p class="text-xs font-semibold text-slate-800 leading-tight">
+                  {{ est.nombre }}
+                </p>
+                <span class="block text-[10px] text-purple-400 mt-0.5">
+                  {{ est.rol }}
+                </span>
+              </div>
+            </button>
+          }
+        </div>
+      }
     </section>
 
-    <!-- ==================== 4. SELECTOR DE FECHA Y HORA (UI LIMPIA) ==================== -->
+    <!-- ==================== 4. SELECTOR DE FECHA Y DISPONIBILIDAD REACTIVA ==================== -->
     <section class="bg-white/60 backdrop-blur-md rounded-3xl p-5 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white/40 space-y-5">
-      <div>
-        <span class="text-[11px] font-semibold uppercase tracking-widest text-purple-400">
-          Paso 3
+      <div class="flex items-center justify-between">
+        <div>
+          <span class="text-[11px] font-semibold uppercase tracking-widest text-purple-400">
+            Paso 3
+          </span>
+          <h2 class="text-base font-semibold text-slate-800">
+            Fecha y Hora Disponible
+          </h2>
+        </div>
+        <span class="text-[11px] font-medium text-purple-400">
+          09:00 AM – 06:30 PM
         </span>
-        <h2 class="text-base font-semibold text-slate-800">
-          Fecha y Hora Disponible
-        </h2>
       </div>
 
-      <!-- Fila horizontal con los próximos 7 días (ej. Lun 12, Mar 13) -->
+      <!-- Fila horizontal con los próximos 7 días -->
       <div class="flex items-center gap-2.5 overflow-x-auto pb-1 -mx-1 px-1">
         @for (dia of proximos7Dias(); track dia.id) {
           <button
             type="button"
-            (click)="seleccionarDia(dia)"
-            [class.bg-teal-400]="diaSeleccionado().id === dia.id"
-            [class.text-white]="diaSeleccionado().id === dia.id"
-            [class.shadow-md]="diaSeleccionado().id === dia.id"
-            [class.bg-white/70]="diaSeleccionado().id !== dia.id"
-            [class.text-slate-700]="diaSeleccionado().id !== dia.id"
+            (click)="seleccionarFecha(dia)"
+            [class.bg-teal-400]="fechaSeleccionada() === dia.fechaIso"
+            [class.text-white]="fechaSeleccionada() === dia.fechaIso"
+            [class.shadow-md]="fechaSeleccionada() === dia.fechaIso"
+            [class.bg-white/70]="fechaSeleccionada() !== dia.fechaIso"
+            [class.text-slate-700]="fechaSeleccionada() !== dia.fechaIso"
             class="shrink-0 w-16 py-3 rounded-2xl flex flex-col items-center justify-center transition-all duration-200">
             <span
-              [class.text-teal-50]="diaSeleccionado().id === dia.id"
-              [class.text-purple-400]="diaSeleccionado().id !== dia.id"
+              [class.text-teal-50]="fechaSeleccionada() === dia.fechaIso"
+              [class.text-purple-400]="fechaSeleccionada() !== dia.fechaIso"
               class="text-[11px] font-medium uppercase">
               {{ dia.diaSemana }}
             </span>
@@ -205,36 +284,52 @@
         }
       </div>
 
-      <!-- Cuadrícula (grid-cols-3 sm:grid-cols-4) con píldoras de horas disponibles -->
+      <!-- Franjas horarias reales consultadas reactivamente con effect() -->
       <div>
         <p class="text-xs font-medium text-purple-400 mb-2.5">
-          Turnos para el {{ diaSeleccionado().diaSemana }} {{ diaSeleccionado().numeroDia }} de {{ diaSeleccionado().mesCorto }}:
+          Turnos libres para el {{ diaSeleccionadoObj().diaSemana }} {{ diaSeleccionadoObj().numeroDia }} de {{ diaSeleccionadoObj().mesCorto }}:
         </p>
 
-        <div class="grid grid-cols-3 sm:grid-cols-4 gap-2.5">
-          @for (slot of horasDisponibles(); track slot.etiqueta) {
-            <button
-              type="button"
-              [disabled]="!slot.disponible"
-              (click)="seleccionarHora(slot)"
-              [class.bg-teal-400]="slot.disponible && horaSeleccionada().etiqueta === slot.etiqueta"
-              [class.text-white]="slot.disponible && horaSeleccionada().etiqueta === slot.etiqueta"
-              [class.font-semibold]="slot.disponible && horaSeleccionada().etiqueta === slot.etiqueta"
-              [class.shadow-sm]="slot.disponible && horaSeleccionada().etiqueta === slot.etiqueta"
-              [class.bg-white/75]="slot.disponible && horaSeleccionada().etiqueta !== slot.etiqueta"
-              [class.text-slate-700]="slot.disponible && horaSeleccionada().etiqueta !== slot.etiqueta"
-              [class.opacity-40]="!slot.disponible"
-              [class.cursor-not-allowed]="!slot.disponible"
-              [class.line-through]="!slot.disponible"
-              class="py-2.5 px-2 rounded-2xl text-xs text-center transition-all duration-200">
-              {{ slot.etiqueta }}
-            </button>
-          }
-        </div>
+        @if (cargandoDisponibilidad()) {
+          <div class="grid grid-cols-3 sm:grid-cols-4 gap-2.5">
+            <div class="h-10 animate-pulse bg-purple-100/40 rounded-2xl"></div>
+            <div class="h-10 animate-pulse bg-purple-100/40 rounded-2xl"></div>
+            <div class="h-10 animate-pulse bg-purple-100/40 rounded-2xl"></div>
+            <div class="h-10 animate-pulse bg-purple-100/40 rounded-2xl"></div>
+            <div class="h-10 animate-pulse bg-purple-100/40 rounded-2xl"></div>
+            <div class="h-10 animate-pulse bg-purple-100/40 rounded-2xl"></div>
+          </div>
+        } @else if (franjasDisponibles().length === 0) {
+          <div class="p-5 rounded-2xl bg-white/50 border border-purple-100/50 text-center space-y-1">
+            <p class="text-xs font-semibold text-slate-700">
+              No hay franjas disponibles para esta combinación
+            </p>
+            <p class="text-[11px] text-slate-400">
+              Prueba eligiendo otra fecha o "Cualquiera disponible". (Última cita permitida: 6:30 PM)
+            </p>
+          </div>
+        } @else {
+          <div class="grid grid-cols-3 sm:grid-cols-4 gap-2.5">
+            @for (slot of franjasDisponibles(); track slot.horaInicio) {
+              <button
+                type="button"
+                (click)="seleccionarHora(slot)"
+                [class.bg-teal-400]="horaSeleccionada()?.horaInicio === slot.horaInicio"
+                [class.text-white]="horaSeleccionada()?.horaInicio === slot.horaInicio"
+                [class.font-semibold]="horaSeleccionada()?.horaInicio === slot.horaInicio"
+                [class.shadow-sm]="horaSeleccionada()?.horaInicio === slot.horaInicio"
+                [class.bg-white/75]="horaSeleccionada()?.horaInicio !== slot.horaInicio"
+                [class.text-slate-700]="horaSeleccionada()?.horaInicio !== slot.horaInicio"
+                class="py-2.5 px-2 rounded-2xl text-xs text-center hover:bg-white transition-all duration-200">
+                {{ formatearHora12(slot.horaInicio) }}
+              </button>
+            }
+          </div>
+        }
       </div>
     </section>
 
-    <!-- ==================== 5. FORMULARIO SIN FRICCIÓN Y CTA ==================== -->
+    <!-- ==================== 5. FORMULARIO REACTIVO SIN FRICCIÓN ==================== -->
     <section class="bg-white/60 backdrop-blur-md rounded-3xl p-5 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white/40 space-y-4">
       <div>
         <span class="text-[11px] font-semibold uppercase tracking-widest text-purple-400">
@@ -248,91 +343,175 @@
         </p>
       </div>
 
-      @if (!reservaConfirmada()) {
-        <div class="space-y-3.5">
-          <!-- Input 1: Tu Nombre -->
-          <div>
-            <label class="block text-xs font-medium text-purple-400 mb-1.5 pl-1">
-              Tu Nombre
-            </label>
-            <div class="relative">
-              <lucide-icon
-                [img]="icons.User"
-                [strokeWidth]="iconStrokeWidth"
-                class="w-4 h-4 text-purple-400 absolute left-4 top-1/2 -translate-y-1/2">
-              </lucide-icon>
-              <input
-                type="text"
-                [ngModel]="nombreClienta()"
-                (ngModelChange)="nombreClienta.set($event)"
-                placeholder="Ej. Valentina Gómez"
-                class="w-full pl-11 pr-4 py-3.5 rounded-2xl bg-white/40 text-sm text-slate-800 placeholder:text-slate-400 focus:bg-white/80 focus:outline-none focus:ring-2 focus:ring-teal-400 transition-all" />
-            </div>
+      <form [formGroup]="reservaForm" (ngSubmit)="confirmarReserva()" class="space-y-3.5" novalidate>
+        <!-- Input 1: Tu Nombre -->
+        <div>
+          <label class="block text-xs font-medium text-purple-400 mb-1.5 pl-1">
+            Tu Nombre
+          </label>
+          <div class="relative">
+            <lucide-icon
+              [img]="icons.User"
+              [strokeWidth]="iconStrokeWidth"
+              class="w-4 h-4 text-purple-400 absolute left-4 top-1/2 -translate-y-1/2">
+            </lucide-icon>
+            <input
+              type="text"
+              formControlName="nombre"
+              placeholder="Ej. Valentina Gómez"
+              class="w-full pl-11 pr-4 py-3.5 rounded-2xl bg-white/40 text-sm text-slate-800 placeholder:text-slate-400 focus:bg-white/80 focus:outline-none focus:ring-2 focus:ring-teal-400 transition-all" />
           </div>
+          @if (reservaForm.controls.nombre.touched && reservaForm.controls.nombre.invalid) {
+            <span class="block text-[11px] text-amber-600 font-medium mt-1 pl-1">
+              Ingresa tu nombre completo para la reserva.
+            </span>
+          }
+        </div>
 
-          <!-- Input 2: Número de WhatsApp -->
-          <div>
-            <label class="block text-xs font-medium text-purple-400 mb-1.5 pl-1">
-              Número de WhatsApp
-            </label>
-            <div class="relative">
-              <lucide-icon
-                [img]="icons.Phone"
-                [strokeWidth]="iconStrokeWidth"
-                class="w-4 h-4 text-purple-400 absolute left-4 top-1/2 -translate-y-1/2">
-              </lucide-icon>
-              <input
-                type="tel"
-                [ngModel]="whatsappClienta()"
-                (ngModelChange)="whatsappClienta.set($event)"
-                placeholder="+57 300 000 0000"
-                class="w-full pl-11 pr-4 py-3.5 rounded-2xl bg-white/40 text-sm text-slate-800 placeholder:text-slate-400 focus:bg-white/80 focus:outline-none focus:ring-2 focus:ring-teal-400 transition-all" />
-            </div>
+        <!-- Input 2: Número de WhatsApp (10 dígitos) -->
+        <div>
+          <label class="block text-xs font-medium text-purple-400 mb-1.5 pl-1">
+            Número de WhatsApp (10 dígitos)
+          </label>
+          <div class="relative">
+            <lucide-icon
+              [img]="icons.Phone"
+              [strokeWidth]="iconStrokeWidth"
+              class="w-4 h-4 text-purple-400 absolute left-4 top-1/2 -translate-y-1/2">
+            </lucide-icon>
+            <input
+              type="tel"
+              maxlength="10"
+              formControlName="numeroWhatsapp"
+              placeholder="3004128890"
+              class="w-full pl-11 pr-4 py-3.5 rounded-2xl bg-white/40 text-sm text-slate-800 placeholder:text-slate-400 focus:bg-white/80 focus:outline-none focus:ring-2 focus:ring-teal-400 transition-all" />
           </div>
+          @if (reservaForm.controls.numeroWhatsapp.touched && reservaForm.controls.numeroWhatsapp.invalid) {
+            <span class="block text-[11px] text-amber-600 font-medium mt-1 pl-1">
+              Ingresa un número celular válido de 10 dígitos (sin espacios ni símbolos).
+            </span>
+          }
         </div>
-      } @else {
-        <!-- Mensaje de confirmación estilo Cupertino -->
-        <div class="p-4 rounded-2xl bg-teal-50/90 border border-teal-200/60 text-center space-y-2">
-          <div class="w-10 h-10 rounded-full bg-teal-400 text-white flex items-center justify-center mx-auto">
-            <lucide-icon [img]="icons.Check" [strokeWidth]="iconStrokeWidth" class="w-5 h-5"></lucide-icon>
-          </div>
-          <h3 class="text-sm font-semibold text-slate-800">
-            ¡Reserva Agendada con Éxito!
-          </h3>
-          <p class="text-xs text-slate-600">
-            Te esperamos el <strong>{{ diaSeleccionado().diaSemana }} {{ diaSeleccionado().numeroDia }}</strong> a las <strong>{{ horaSeleccionada().etiqueta }}</strong> para tu sesión de <strong>{{ servicioSeleccionado().nombre }}</strong>.
-          </p>
-          <button
-            type="button"
-            (click)="nuevaReserva()"
-            class="text-xs font-semibold text-teal-600 underline pt-1">
-            Agendar otra cita
-          </button>
-        </div>
-      }
+      </form>
     </section>
 
   </div>
 
-  <!-- ==================== BOTÓN FLOTANTE / STICKY CTA INFERIOR ==================== -->
-  <div class="fixed bottom-0 inset-x-0 z-30 p-4 bg-gradient-to-t from-slate-50 via-slate-50/90 to-transparent">
+  <!-- ==================== BOTÓN FLOTANTE / STICKY CTA TURQUESA ==================== -->
+  <div class="fixed bottom-0 inset-x-0 z-30 p-4 bg-gradient-to-t from-slate-50 via-slate-50/95 to-transparent">
     <div class="max-w-lg mx-auto">
       <button
         type="button"
         (click)="confirmarReserva()"
-        [disabled]="reservaConfirmada()"
-        class="w-full py-4 px-6 rounded-full bg-teal-400 hover:bg-teal-500 active:scale-[0.99] disabled:opacity-50
+        [disabled]="enviandoReserva() || !servicioSeleccionado() || !horaSeleccionada()"
+        class="w-full py-4 px-6 rounded-full bg-teal-400 hover:bg-teal-500 active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed
                text-white font-semibold text-sm shadow-[0_10px_25px_-5px_rgba(45,212,191,0.55)]
                flex items-center justify-center gap-2.5 transition-all duration-200">
-        <span>Confirmar Reserva</span>
-        <lucide-icon
-          [img]="icons.Check"
-          [strokeWidth]="iconStrokeWidth"
-          class="w-4 h-4">
-        </lucide-icon>
+        @if (enviandoReserva()) {
+          <span class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+          <span>Procesando tu reserva...</span>
+        } @else {
+          <span>
+            Confirmar Reserva
+            @if (servicioSeleccionado(); as srv) {
+              • {{ formatearCOP(srv.precio) }}
+            }
+          </span>
+          <lucide-icon
+            [img]="icons.Check"
+            [strokeWidth]="iconStrokeWidth"
+            class="w-4 h-4">
+          </lucide-icon>
+        }
       </button>
     </div>
   </div>
 
-</div>
+  <!-- ==================== MODAL GLASSMORPHISM DE RESUMEN DE RESERVA (201 Created) ==================== -->
+  @if (citaConfirmada(); as confirmada) {
+    <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/30 backdrop-blur-sm">
+      <div class="w-full max-w-md bg-white/80 backdrop-blur-md rounded-3xl p-6 shadow-[0_8px_30px_rgb(0,0,0,0.12)] border border-white/60 space-y-5">
 
+        <div class="flex items-center justify-between">
+          <div class="w-12 h-12 rounded-2xl bg-teal-400/15 text-teal-600 flex items-center justify-center">
+            <lucide-icon [img]="icons.CheckCircle2" [strokeWidth]="iconStrokeWidth" class="w-6 h-6"></lucide-icon>
+          </div>
+          <button
+            type="button"
+            (click)="cerrarModalConfirmacion()"
+            class="p-2 rounded-full bg-white/70 text-slate-400 hover:text-slate-700 transition-colors">
+            <lucide-icon [img]="icons.X" [strokeWidth]="iconStrokeWidth" class="w-4 h-4"></lucide-icon>
+          </button>
+        </div>
+
+        <div>
+          <span class="text-[11px] font-semibold uppercase tracking-widest text-teal-600">
+            Reserva Confirmada
+          </span>
+          <h3 class="text-xl font-semibold text-slate-800 mt-0.5">
+            ¡Te esperamos, {{ confirmada.nombreClienta }}!
+          </h3>
+          <p class="text-xs text-slate-500 mt-1">
+            Hemos registrado tu cita en la agenda oficial de Encantadas.
+          </p>
+        </div>
+
+        <!-- Resumen detallado de la cita -->
+        <div class="p-4 rounded-2xl bg-white/70 border border-purple-100/60 space-y-2.5 text-xs">
+          <div class="flex items-center justify-between">
+            <span class="text-slate-400">Servicio</span>
+            <span class="font-semibold text-slate-800">
+              {{ confirmada.nombreServicio || servicioSeleccionado()?.nombreServicio }}
+            </span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="text-slate-400">Fecha</span>
+            <span class="font-semibold text-slate-800">
+              {{ confirmada.fecha || fechaSeleccionada() }}
+            </span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="text-slate-400">Hora</span>
+            <span class="font-semibold text-teal-600">
+              {{ formatearHora12(confirmada.horaInicio || horaSeleccionada()?.horaInicio || '') }}
+            </span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="text-slate-400">Especialista</span>
+            <span class="font-semibold text-slate-800">
+              {{ obtenerNombreEstilistaAsignada() }}
+            </span>
+          </div>
+          <div class="pt-2 border-t border-purple-100/60 flex items-center justify-between text-sm">
+            <span class="font-medium text-slate-600">Valor estimado</span>
+            <span class="font-bold text-slate-800">
+              {{ formatearCOP(confirmada.precioBase || servicioSeleccionado()?.precio) }}
+            </span>
+          </div>
+        </div>
+
+        <!-- Aviso sutil en tono Ámbar: Política de tolerancia máxima de 15 a 20 minutos -->
+        <div class="p-3.5 rounded-2xl bg-amber-50/85 border border-amber-200/70 flex items-start gap-3">
+          <lucide-icon
+            [img]="icons.AlertTriangle"
+            [strokeWidth]="iconStrokeWidth"
+            class="w-4 h-4 text-amber-500 shrink-0 mt-0.5">
+          </lucide-icon>
+          <p class="text-[11px] text-amber-800 leading-relaxed">
+            <strong>Política de puntualidad:</strong> Contamos con un tiempo máximo de tolerancia de
+            <strong>15 a 20 minutos</strong>. Pasado este límite, la cita podrá cancelarse automáticamente
+            para no afectar los siguientes turnos.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          (click)="cerrarModalConfirmacion()"
+          class="w-full py-3.5 rounded-full bg-teal-400 hover:bg-teal-500 text-white font-semibold text-xs shadow-sm transition-all">
+          Entendido, volver al inicio
+        </button>
+      </div>
+    </div>
+  }
+
+</div>

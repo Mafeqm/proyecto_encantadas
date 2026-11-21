@@ -1,8 +1,8 @@
-<div class="min-h-screen bg-pearl text-slate-700 font-sans selection:bg-teal-100 selection:text-teal-800 relative overflow-x-hidden">
+<div class="min-h-screen bg-[#FDFBF7] bg-slate-50 text-slate-700 font-sans selection:bg-teal-100 selection:text-teal-800 relative overflow-x-hidden">
   
-  <!-- Halos decorativos ambientales para potenciar el Glassmorphism -->
-  <div class="pointer-events-none fixed -top-28 -left-28 w-96 h-96 rounded-full bg-purple-300/15 blur-3xl"></div>
-  <div class="pointer-events-none fixed top-1/3 -right-28 w-96 h-96 rounded-full bg-teal-300/10 blur-3xl"></div>
+  <!-- Manchas difuminadas de acuarela en lila/rosa pálido (blur-3xl opacity-30) -->
+  <div class="pointer-events-none fixed -top-28 -left-28 w-96 h-96 rounded-full bg-purple-300 blur-3xl opacity-30"></div>
+  <div class="pointer-events-none fixed top-1/3 -right-28 w-96 h-96 rounded-full bg-pink-200 blur-3xl opacity-30"></div>
 
   <!-- Overlay oscuro suave para dispositivos móviles -->
   @if (uiState.isSidebarOpen()) {
@@ -20,7 +20,7 @@
       [class.translate-x-0]="uiState.isSidebarOpen()"
       [class.-translate-x-[120%]]="!uiState.isSidebarOpen()"
       class="fixed inset-y-4 left-4 z-40 w-72 lg:static lg:translate-x-0 flex flex-col justify-between
-             bg-white/70 backdrop-blur-lg rounded-4xl shadow-soft border border-white/80
+             bg-white/60 backdrop-blur-md rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white/40
              p-6 transition-transform duration-300 ease-out">
 
       <!-- Logo & Marca -->
@@ -55,12 +55,12 @@
 
         <!-- Etiqueta estructural sutil -->
         <p class="px-4 mb-3 text-[11px] font-semibold uppercase tracking-widest text-purple-400/90">
-          Menú Principal
+          Menú ({{ authService.userRole() || 'ADMIN' }})
         </p>
 
-        <!-- Navegación -->
+        <!-- Navegación filtrada dinámicamente según AuthService.userRole() -->
         <nav class="space-y-2">
-          @for (item of navItems; track item.route) {
+          @for (item of visibleNavItems(); track item.route) {
             <a
               [routerLink]="item.route"
               routerLinkActive="bg-teal-500/10 text-teal-600 font-semibold shadow-[inset_0_0_0_1px_rgba(20,184,166,0.15)]"
@@ -69,7 +69,6 @@
               class="group flex items-center gap-3.5 px-4 py-3.5 rounded-2xl text-sm font-medium text-slate-600
                      hover:bg-white/80 hover:text-slate-900 transition-all duration-200">
               
-              <!-- Ícono con acento Turquesa cuando está activo, o Lila sutil en reposo -->
               <lucide-icon
                 [img]="item.icon"
                 [strokeWidth]="iconStrokeWidth"
@@ -80,7 +79,6 @@
 
               <span>{{ item.label }}</span>
 
-              <!-- Indicador tipo píldora derecha en estado activo -->
               @if (rla.isActive) {
                 <span class="ml-auto w-1.5 h-5 rounded-full bg-teal-400"></span>
               }
@@ -89,26 +87,39 @@
         </nav>
       </div>
 
-      <!-- Footer del Sidebar: Tarjeta sutil de sesión -->
-      <div class="pt-6 border-t border-purple-100/60">
-        <div class="flex items-center justify-between p-3 rounded-3xl bg-white/60 shadow-soft">
-          <div class="flex items-center gap-3">
-            <div class="w-10 h-10 rounded-2xl bg-purple-100/80 text-purple-500 flex items-center justify-center font-semibold text-sm">
-              AD
+      <!-- Footer del Sidebar: Tarjeta de sesión + Botón discreto de Cerrar sesión -->
+      <div class="pt-6 border-t border-purple-100/60 space-y-2">
+        <div class="flex items-center justify-between p-3 rounded-2xl bg-white/70 border border-white/60">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-10 h-10 rounded-2xl bg-purple-100/80 text-purple-600 flex items-center justify-center font-semibold text-xs shrink-0">
+              {{ userInitials() }}
             </div>
-            <div class="leading-tight">
-              <p class="text-sm font-semibold text-slate-800">Administradora</p>
-              <p class="text-xs text-purple-400">Recepción Principal</p>
+            <div class="leading-tight min-w-0">
+              <p class="text-xs font-semibold text-slate-800 truncate">
+                {{ userDisplayName() }}
+              </p>
+              <p class="text-[11px] text-purple-400 truncate">
+                {{ userRoleLabel() }}
+              </p>
             </div>
           </div>
 
           <button 
             type="button" 
+            (click)="cerrarSesion()"
             title="Cerrar sesión"
-            class="p-2.5 rounded-2xl text-purple-400 hover:text-rose-500 hover:bg-rose-50/70 transition-colors">
+            class="p-2.5 rounded-xl text-purple-400 hover:text-amber-600 hover:bg-amber-50/80 transition-colors shrink-0">
             <lucide-icon [img]="icons.LogOut" [strokeWidth]="iconStrokeWidth" class="w-4 h-4"></lucide-icon>
           </button>
         </div>
+
+        <button
+          type="button"
+          (click)="cerrarSesion()"
+          class="w-full py-2 px-3 rounded-xl text-xs font-medium text-purple-400 hover:text-amber-600 hover:bg-white/60 flex items-center justify-center gap-1.5 transition-colors">
+          <lucide-icon [img]="icons.LogOut" [strokeWidth]="iconStrokeWidth" class="w-3.5 h-3.5"></lucide-icon>
+          <span>Cerrar sesión</span>
+        </button>
       </div>
     </aside>
 
@@ -116,20 +127,19 @@
     <div class="flex-1 flex flex-col min-w-0 gap-6">
 
       <!-- TOPBAR FLOTANTE -->
-      <header class="bg-white/65 backdrop-blur-lg rounded-4xl shadow-soft border border-white/80 px-6 py-4 flex items-center justify-between gap-4">
+      <header class="bg-white/60 backdrop-blur-md rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white/40 px-6 py-4 flex items-center justify-between gap-4">
         
-        <!-- Izquierda: Botón Hamburguesa (Móvil) + Saludo y Fecha -->
         <div class="flex items-center gap-4">
           <button
             type="button"
             (click)="uiState.toggleMobileSidebar()"
-            class="lg:hidden p-2.5 rounded-2xl bg-white/80 text-purple-500 shadow-soft hover:bg-white transition-all">
+            class="lg:hidden p-2.5 rounded-2xl bg-white/80 text-purple-500 shadow-sm hover:bg-white transition-all">
             <lucide-icon [img]="icons.Menu" [strokeWidth]="iconStrokeWidth" class="w-5 h-5"></lucide-icon>
           </button>
 
           <div>
             <h1 class="text-lg sm:text-xl font-semibold text-slate-800 tracking-tight">
-              Hola, Administradora <span class="inline-block animate-pulse">✨</span>
+              Hola, {{ userDisplayName() }} <span class="inline-block animate-pulse">✨</span>
             </h1>
             <p class="text-xs sm:text-sm text-purple-400 font-medium">
               {{ formattedDate() }}
@@ -137,26 +147,21 @@
           </div>
         </div>
 
-        <!-- Derecha: Acciones Rápidas (CTA Turquesa + Notificaciones con punto Ámbar) -->
         <div class="flex items-center gap-3 sm:gap-4">
-          
-          <!-- Call To Action Principal (Turquesa estricto) -->
-          <button
-            type="button"
-            routerLink="/reservar"
-            class="hidden sm:inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl
-                   bg-teal-500 hover:bg-teal-400 active:scale-[0.98]
-                   text-white text-sm font-medium shadow-teal-glow transition-all duration-200">
+          <a
+            routerLink="/"
+            class="hidden sm:inline-flex items-center gap-2 px-5 py-2.5 rounded-full
+                   bg-teal-400 hover:bg-teal-500 active:scale-[0.98]
+                   text-white text-xs font-semibold shadow-[0_8px_20px_-5px_rgba(45,212,191,0.55)] transition-all duration-200">
             <lucide-icon [img]="icons.Plus" [strokeWidth]="iconStrokeWidth" class="w-4 h-4"></lucide-icon>
-            <span>Nueva Cita</span>
-          </button>
+            <span>Vista Pública Reservas</span>
+          </a>
 
-          <!-- Botón de Notificaciones con punto Dorado/Ámbar -->
           <button
             type="button"
             (click)="uiState.clearNotifications()"
             aria-label="Notificaciones"
-            class="relative p-3 rounded-2xl bg-white/80 hover:bg-white text-slate-600 hover:text-purple-500 shadow-soft transition-all">
+            class="relative p-3 rounded-2xl bg-white/80 hover:bg-white text-slate-600 hover:text-purple-500 shadow-sm transition-all">
             <lucide-icon [img]="icons.Bell" [strokeWidth]="iconStrokeWidth" class="w-5 h-5"></lucide-icon>
 
             @if (uiState.hasNotifications()) {
@@ -169,7 +174,7 @@
         </div>
       </header>
 
-      <!-- ÁREA PRINCIPAL (CONTENEDOR PARA BENTO BOX) -->
+      <!-- ÁREA PRINCIPAL -->
       <main class="flex-1 flex flex-col">
         <router-outlet></router-outlet>
       </main>
@@ -177,4 +182,3 @@
     </div>
   </div>
 </div>
-

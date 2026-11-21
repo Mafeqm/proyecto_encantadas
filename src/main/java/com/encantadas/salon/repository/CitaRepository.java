@@ -29,4 +29,23 @@ public interface CitaRepository extends JpaRepository<Cita, Long> {
 
     List<Cita> findByEstilistaIdEstilistaAndFechaHoraInicioBetween(
             Long idEstilista, OffsetDateTime inicio, OffsetDateTime fin);
+
+    /**
+     * Consulta JPQL optimizada con JOIN FETCH de estilista, clienta y servicio para evitar el problema N+1
+     * al generar el reporte financiero y de liquidación de comisiones por rango de fechas.
+     */
+    @Query("""
+                SELECT c FROM Cita c
+                JOIN FETCH c.estilista e
+                JOIN FETCH c.clienta cl
+                JOIN FETCH c.servicio s
+                WHERE c.fechaHoraInicio >= :fechaInicio
+                  AND c.fechaHoraInicio <= :fechaFin
+                  AND (:estilistaId IS NULL OR e.idEstilista = :estilistaId)
+                ORDER BY c.fechaHoraInicio DESC
+            """)
+    List<Cita> findCitasParaReporteFinanciero(
+            @Param("fechaInicio") OffsetDateTime fechaInicio,
+            @Param("fechaFin") OffsetDateTime fechaFin,
+            @Param("estilistaId") Long estilistaId);
 }

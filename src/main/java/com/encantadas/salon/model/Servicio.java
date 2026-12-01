@@ -5,6 +5,8 @@ import com.encantadas.salon.model.enums.TipoAplicacion;
 import jakarta.persistence.*;
 import lombok.*;
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "servicios", uniqueConstraints = {
@@ -40,12 +42,27 @@ public class Servicio {
     private Integer duracionMinutos;
 
     @Column(name = "activo", nullable = false)
+    @Builder.Default
     private Boolean activo = true;
+
+    /**
+     * Colección ordenada (1 a 5 fotos) almacenada en la tabla servicio_imagenes.
+     * La posición 0 representa la foto principal del servicio.
+     */
+    @ElementCollection(fetch = FetchType.LAZY)
+    @CollectionTable(name = "servicio_imagenes", joinColumns = @JoinColumn(name = "id_servicio"))
+    @OrderColumn(name = "orden")
+    @Column(name = "imagen_url", nullable = false, length = 500)
+    @Builder.Default
+    private List<String> imagenesUrls = new ArrayList<>();
 
     @PrePersist
     public void prePersist() {
         if (activo == null) {
             activo = true;
+        }
+        if (imagenesUrls == null) {
+            imagenesUrls = new ArrayList<>();
         }
     }
 }

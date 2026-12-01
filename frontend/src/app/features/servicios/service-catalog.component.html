@@ -1,0 +1,410 @@
+<!-- ==================== TOAST FLOTANTE ==================== -->
+@if (toast(); as notificacion) {
+  <div class="fixed top-4 right-4 left-4 sm:left-auto sm:w-96 z-50">
+    <div
+      [class.border-teal-300/70]="notificacion.tipo === 'success'"
+      [class.border-amber-300/80]="notificacion.tipo === 'error'"
+      class="bg-white/85 backdrop-blur-md rounded-2xl p-4 shadow-[0_8px_30px_rgb(0,0,0,0.08)] border flex items-start gap-3">
+      <div
+        [class.bg-teal-100]="notificacion.tipo === 'success'"
+        [class.text-teal-600]="notificacion.tipo === 'success'"
+        [class.bg-amber-100]="notificacion.tipo === 'error'"
+        [class.text-amber-600]="notificacion.tipo === 'error'"
+        class="w-8 h-8 rounded-xl flex items-center justify-center shrink-0">
+        <lucide-icon
+          [img]="notificacion.tipo === 'success' ? icons.CheckCircle2 : icons.AlertTriangle"
+          [strokeWidth]="iconStrokeWidth"
+          class="w-4 h-4">
+        </lucide-icon>
+      </div>
+      <p class="text-xs font-medium text-slate-700 flex-1 pt-1">
+        {{ notificacion.mensaje }}
+      </p>
+      <button
+        type="button"
+        (click)="toast.set(null)"
+        class="text-slate-400 hover:text-slate-600 p-1">
+        <lucide-icon [img]="icons.X" [strokeWidth]="iconStrokeWidth" class="w-4 h-4"></lucide-icon>
+      </button>
+    </div>
+  </div>
+}
+
+<section class="relative pb-10 space-y-6">
+
+  <!-- Manchas difuminadas de acuarela estilo Cupertino -->
+  <div class="pointer-events-none fixed top-24 right-12 w-96 h-96 rounded-full bg-purple-300 blur-3xl opacity-30 -z-10"></div>
+  <div class="pointer-events-none fixed bottom-12 left-12 w-96 h-96 rounded-full bg-pink-200 blur-3xl opacity-30 -z-10"></div>
+
+  <!-- ==================== 1. CABECERA Y FILTRO POR CATEGORÍA ==================== -->
+  <header class="bg-white/60 backdrop-blur-md rounded-3xl p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white/40 space-y-5">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div>
+        <span class="text-xs font-semibold uppercase tracking-widest text-purple-400">
+          Portafolio & Tarifas
+        </span>
+        <h2 class="text-xl font-semibold text-slate-800 mt-0.5">
+          Gestor de Servicios y Galería
+        </h2>
+        <p class="text-xs text-slate-400 mt-0.5">
+          Administra los servicios del salón y sube de 1 a 5 fotografías reales para el portafolio de clientas.
+        </p>
+      </div>
+
+      <!-- Botón CTA Turquesa para crear nuevo servicio -->
+      <button
+        type="button"
+        (click)="abrirModalNuevo()"
+        class="self-start sm:self-auto inline-flex items-center gap-2 px-5 py-3 rounded-full bg-teal-400 hover:bg-teal-500 active:scale-[0.99]
+               text-white text-xs font-semibold shadow-[0_10px_25px_-5px_rgba(45,212,191,0.5)] transition-all">
+        <lucide-icon [img]="icons.Plus" [strokeWidth]="iconStrokeWidth" class="w-4 h-4"></lucide-icon>
+        <span>Nuevo Servicio</span>
+      </button>
+    </div>
+
+    <!-- Píldoras de filtro por categoría -->
+    <div class="pt-4 border-t border-purple-100/60 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-2">
+        @for (cat of filtrosCategoria; track cat) {
+          <button
+            type="button"
+            (click)="categoriaFiltro.set(cat)"
+            [class.bg-teal-400]="categoriaFiltro() === cat"
+            [class.text-white]="categoriaFiltro() === cat"
+            [class.shadow-md]="categoriaFiltro() === cat"
+            [class.bg-white/75]="categoriaFiltro() !== cat"
+            [class.text-slate-600]="categoriaFiltro() !== cat"
+            class="px-4 py-2 rounded-full text-xs font-semibold transition-all duration-200">
+            {{ cat }}
+          </button>
+        }
+      </div>
+
+      <span class="text-xs font-medium text-purple-400">
+        {{ serviciosFiltrados().length }} servicio(s) en catálogo
+      </span>
+    </div>
+  </header>
+
+  <!-- ==================== 2. LISTADO EN TARJETAS GLASSMORPHISM ==================== -->
+  @if (servicioApi.loading()) {
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      <div class="h-80 animate-pulse bg-purple-100/40 rounded-3xl"></div>
+      <div class="h-80 animate-pulse bg-purple-100/40 rounded-3xl"></div>
+      <div class="h-80 animate-pulse bg-purple-100/40 rounded-3xl"></div>
+    </div>
+  } @else if (serviciosFiltrados().length === 0) {
+    <div class="bg-white/60 backdrop-blur-md rounded-3xl p-12 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white/40 text-center space-y-2">
+      <p class="text-sm font-semibold text-slate-700">
+        No hay servicios registrados en esta categoría
+      </p>
+      <p class="text-xs text-slate-400">
+        Haz clic en "Nuevo Servicio" para agregar uno con sus fotografías de portafolio.
+      </p>
+    </div>
+  } @else {
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      @for (srv of serviciosFiltrados(); track srv.id) {
+        <article class="bg-white/60 backdrop-blur-md rounded-3xl overflow-hidden shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white/40 flex flex-col justify-between group">
+
+          <!-- Foto principal + contador de fotos (X/5) -->
+          <div class="relative h-48 bg-purple-50 overflow-hidden">
+            <img
+              [src]="obtenerFotoPrincipal(srv)"
+              [alt]="srv.nombreServicio"
+              class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
+
+            <div class="absolute top-3 left-3 flex items-center gap-1.5">
+              <span class="px-3 py-1 rounded-full text-[11px] font-semibold bg-white/85 backdrop-blur-md text-purple-600 shadow-sm">
+                {{ srv.categoria }}
+              </span>
+            </div>
+
+            <div class="absolute top-3 right-3">
+              <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-900/60 backdrop-blur-md text-white">
+                <lucide-icon [img]="icons.Images" [strokeWidth]="iconStrokeWidth" class="w-3.5 h-3.5 text-teal-300"></lucide-icon>
+                <span>{{ srv.imagenesUrls.length }}/5</span>
+              </span>
+            </div>
+          </div>
+
+          <!-- Datos del servicio -->
+          <div class="p-5 flex-1 flex flex-col justify-between gap-4">
+            <div class="space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span
+                  [class]="getBadgeTipoClasses(srv.tipoAplicacion)"
+                  class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold">
+                  {{ srv.tipoAplicacion }}
+                </span>
+
+                <span class="inline-flex items-center gap-1 text-xs font-medium text-purple-500">
+                  <lucide-icon [img]="icons.Clock" [strokeWidth]="iconStrokeWidth" class="w-3.5 h-3.5"></lucide-icon>
+                  {{ srv.duracionMinutos }} min
+                </span>
+              </div>
+
+              <h3 class="text-base font-semibold text-slate-800 leading-snug">
+                {{ srv.nombreServicio }}
+              </h3>
+            </div>
+
+            <div class="pt-3 border-t border-purple-100/50 flex items-center justify-between gap-3">
+              <div>
+                <span class="block text-[10px] font-semibold uppercase tracking-wider text-purple-400">
+                  Tarifa Base
+                </span>
+                <span class="text-xl font-bold text-slate-800">
+                  {{ formatearCOP(srv.precio) }}
+                </span>
+              </div>
+
+              <!-- Acciones Editar / Eliminar -->
+              @if (confirmarEliminarId() === srv.id) {
+                <div class="flex items-center gap-1.5 bg-amber-50/90 border border-amber-200 px-2.5 py-1.5 rounded-2xl">
+                  <button
+                    type="button"
+                    (click)="confirmarEliminar(srv)"
+                    [disabled]="servicioApi.saving()"
+                    class="px-2.5 py-1 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-semibold transition-colors">
+                    Eliminar
+                  </button>
+                  <button
+                    type="button"
+                    (click)="cancelarEliminar()"
+                    class="p-1 text-slate-400 hover:text-slate-700">
+                    <lucide-icon [img]="icons.X" [strokeWidth]="iconStrokeWidth" class="w-3.5 h-3.5"></lucide-icon>
+                  </button>
+                </div>
+              } @else {
+                <div class="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    (click)="abrirModalEditar(srv)"
+                    title="Editar servicio y galería"
+                    class="p-2.5 rounded-2xl bg-white/80 hover:bg-teal-400 text-slate-600 hover:text-white border border-purple-100/70 transition-all">
+                    <lucide-icon [img]="icons.Pencil" [strokeWidth]="iconStrokeWidth" class="w-4 h-4"></lucide-icon>
+                  </button>
+                  <button
+                    type="button"
+                    (click)="solicitarEliminar(srv.id)"
+                    title="Eliminar servicio"
+                    class="p-2.5 rounded-2xl bg-white/80 hover:bg-amber-500 text-slate-400 hover:text-white border border-purple-100/70 transition-all">
+                    <lucide-icon [img]="icons.Trash2" [strokeWidth]="iconStrokeWidth" class="w-4 h-4"></lucide-icon>
+                  </button>
+                </div>
+              }
+            </div>
+          </div>
+
+        </article>
+      }
+    </div>
+  }
+</section>
+
+<!-- ==================== 3. MODAL GLASSMORPHISM: CREAR / EDITAR SERVICIO (1 A 5 FOTOS) ==================== -->
+@if (modalAbierto()) {
+  <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/35 backdrop-blur-sm overflow-y-auto">
+    <div class="w-full max-w-2xl bg-white/85 backdrop-blur-md rounded-3xl p-6 sm:p-7 shadow-[0_8px_30px_rgb(0,0,0,0.12)] border border-white/60 space-y-5 my-8">
+
+      <div class="flex items-center justify-between">
+        <div>
+          <span class="text-[11px] font-semibold uppercase tracking-widest text-purple-400">
+            {{ servicioEditandoId() === null ? 'Nuevo Registro' : 'Editar Servicio' }}
+          </span>
+          <h3 class="text-lg font-semibold text-slate-800">
+            {{ servicioEditandoId() === null ? 'Agregar Servicio al Portafolio' : 'Actualizar Servicio y Galería' }}
+          </h3>
+        </div>
+
+        <button
+          type="button"
+          (click)="cerrarModal()"
+          class="p-2 rounded-full bg-white/80 text-slate-400 hover:text-slate-700 transition-colors">
+          <lucide-icon [img]="icons.X" [strokeWidth]="iconStrokeWidth" class="w-4 h-4"></lucide-icon>
+        </button>
+      </div>
+
+      <!-- Aviso Ámbar de validación (más de 5 fotos, 0 fotos, MIME o tamaño > 5 MB) -->
+      @if (avisoFotos(); as aviso) {
+        <div class="p-3.5 rounded-2xl bg-amber-50/90 border border-amber-300/80 flex items-start gap-2.5">
+          <lucide-icon
+            [img]="icons.AlertTriangle"
+            [strokeWidth]="iconStrokeWidth"
+            class="w-4 h-4 text-amber-500 shrink-0 mt-0.5">
+          </lucide-icon>
+          <p class="text-xs font-medium text-amber-800">{{ aviso }}</p>
+        </div>
+      }
+
+      <form [formGroup]="servicioForm" (ngSubmit)="guardarServicio()" class="space-y-4" novalidate>
+
+        <!-- Nombre del Servicio -->
+        <div>
+          <label class="block text-xs font-semibold text-purple-500 mb-1.5 pl-1">
+            Nombre del Servicio
+          </label>
+          <input
+            type="text"
+            formControlName="nombreServicio"
+            placeholder="Ej. Pestañas Volumen Ruso"
+            class="w-full px-4 py-3 rounded-2xl bg-white/75 border border-purple-100/80 text-sm text-slate-800 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-400" />
+        </div>
+
+        <!-- Categoría y Tipo de Aplicación -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-purple-500 mb-1.5 pl-1">
+              Categoría
+            </label>
+            <select
+              formControlName="categoria"
+              class="w-full px-4 py-3 rounded-2xl bg-white/75 border border-purple-100/80 text-sm text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-400">
+              @for (cat of categoriasFormulario; track cat) {
+                <option [value]="cat">{{ cat }}</option>
+              }
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-purple-500 mb-1.5 pl-1">
+              Tipo de Aplicación
+            </label>
+            <select
+              formControlName="tipoAplicacion"
+              class="w-full px-4 py-3 rounded-2xl bg-white/75 border border-purple-100/80 text-sm text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-400">
+              @for (tipo of tiposAplicacion; track tipo) {
+                <option [value]="tipo">{{ tipo }}</option>
+              }
+            </select>
+          </div>
+        </div>
+
+        <!-- Duración y Precio -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-purple-500 mb-1.5 pl-1">
+              Duración (minutos)
+            </label>
+            <input
+              type="number"
+              min="15"
+              step="15"
+              formControlName="duracionMinutos"
+              class="w-full px-4 py-3 rounded-2xl bg-white/75 border border-purple-100/80 text-sm text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-400" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-purple-500 mb-1.5 pl-1">
+              Precio Base (COP)
+            </label>
+            <input
+              type="number"
+              min="0"
+              step="1000"
+              formControlName="precio"
+              class="w-full px-4 py-3 rounded-2xl bg-white/75 border border-purple-100/80 text-sm text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-400" />
+          </div>
+        </div>
+
+        <!-- Gestor de 1 a 5 Fotos -->
+        <div class="p-4 rounded-2xl bg-white/60 border border-purple-100/80 space-y-3.5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <span class="text-xs font-semibold text-slate-800 block">
+                Galería del Servicio ({{ fotosEditor().length }}/5 fotos)
+              </span>
+              <span class="text-[11px] text-purple-400">
+                Mínimo 1, máximo 5 fotos (JPEG, PNG, WEBP • máx. 5 MB c/u). La #1 es la foto principal.
+              </span>
+            </div>
+
+            <label
+              [class.opacity-50]="fotosEditor().length >= 5"
+              [class.pointer-events-none]="fotosEditor().length >= 5"
+              class="cursor-pointer inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-teal-400/15 hover:bg-teal-400 text-teal-700 hover:text-white text-xs font-semibold transition-all shrink-0">
+              <lucide-icon [img]="icons.ImagePlus" [strokeWidth]="iconStrokeWidth" class="w-4 h-4"></lucide-icon>
+              <span>Agregar Fotos</span>
+              <input
+                type="file"
+                multiple
+                accept="image/jpeg,image/png,image/webp"
+                (change)="onSeleccionarArchivos($event)"
+                class="hidden" />
+            </label>
+          </div>
+
+          <!-- Vista previa en miniatura de las fotos actuales y nuevas -->
+          @if (fotosEditor().length === 0) {
+            <div class="p-6 rounded-2xl border border-dashed border-purple-200 text-center text-xs text-slate-400">
+              Aún no has seleccionado fotografías. Agrega entre 1 y 5 imágenes para este servicio.
+            </div>
+          } @else {
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+              @for (foto of fotosEditor(); track foto.uid; let idx = $index) {
+                <div
+                  [class.ring-2]="idx === 0"
+                  [class.ring-teal-400]="idx === 0"
+                  class="relative aspect-square rounded-2xl overflow-hidden bg-slate-100 group shadow-sm">
+                  <img
+                    [src]="foto.previewUrl"
+                    alt="Vista previa servicio"
+                    class="w-full h-full object-cover" />
+
+                  <!-- Etiqueta de foto principal o botón para promover a principal -->
+                  @if (idx === 0) {
+                    <span class="absolute bottom-1.5 left-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-teal-400 text-white shadow-sm flex items-center gap-1">
+                      <lucide-icon [img]="icons.Star" [strokeWidth]="iconStrokeWidth" class="w-3 h-3"></lucide-icon>
+                      Principal
+                    </span>
+                  } @else {
+                    <button
+                      type="button"
+                      (click)="marcarComoPrincipal(idx)"
+                      title="Establecer como foto principal"
+                      class="absolute bottom-1.5 left-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white/90 text-purple-600 hover:bg-teal-400 hover:text-white transition-colors shadow-sm">
+                      Principal
+                    </button>
+                  }
+
+                  <!-- Botón para quitar foto individual -->
+                  <button
+                    type="button"
+                    (click)="quitarFoto(idx)"
+                    title="Quitar fotografía"
+                    class="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-slate-900/65 hover:bg-amber-500 text-white flex items-center justify-center transition-colors">
+                    <lucide-icon [img]="icons.X" [strokeWidth]="iconStrokeWidth" class="w-3.5 h-3.5"></lucide-icon>
+                  </button>
+                </div>
+              }
+            </div>
+          }
+        </div>
+
+        <!-- Botones de acción del Modal -->
+        <div class="flex items-center justify-end gap-3 pt-2">
+          <button
+            type="button"
+            (click)="cerrarModal()"
+            class="px-5 py-2.5 rounded-full bg-white/80 hover:bg-white text-slate-600 text-xs font-semibold transition-all">
+            Cancelar
+          </button>
+
+          <button
+            type="submit"
+            [disabled]="servicioApi.saving()"
+            class="px-6 py-2.5 rounded-full bg-teal-400 hover:bg-teal-500 disabled:opacity-50 text-white text-xs font-semibold shadow-sm flex items-center gap-2 transition-all">
+            @if (servicioApi.saving()) {
+              <span class="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+              <span>Guardando...</span>
+            } @else {
+              <span>{{ servicioEditandoId() === null ? 'Guardar Servicio' : 'Actualizar Servicio' }}</span>
+            }
+          </button>
+        </div>
+
+      </form>
+    </div>
+  </div>
+}

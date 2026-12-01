@@ -48,7 +48,8 @@ import {
 } from '../../core/models/cita.model';
 
 export interface ItemPortafolio {
-  id: number;
+  id: string;
+  servicio: Servicio;
   titulo: string;
   categoria: CategoriaServicio;
   imagenUrl: string;
@@ -118,35 +119,7 @@ export class ClientBookingComponent implements OnInit {
     minimumFractionDigits: 0
   });
 
-  // ==================== 1. PORTAFOLIO VISUAL ====================
-  readonly portafolio = signal<ItemPortafolio[]>([
-    {
-      id: 1,
-      titulo: 'Pestañas Volumen Ruso Sutil',
-      categoria: 'Pestañas',
-      imagenUrl: 'https://images.unsplash.com/photo-1583001931096-959e9a1a6223?auto=format&fit=crop&w=600&q=80'
-    },
-    {
-      id: 2,
-      titulo: 'Manicura Rusa & Soft Gel',
-      categoria: 'Uñas',
-      imagenUrl: 'https://images.unsplash.com/photo-1604654894610-df63bc536371?auto=format&fit=crop&w=600&q=80'
-    },
-    {
-      id: 3,
-      titulo: 'Laminado & Diseño de Cejas HD',
-      categoria: 'Cejas y Rostro',
-      imagenUrl: 'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?auto=format&fit=crop&w=600&q=80'
-    },
-    {
-      id: 4,
-      titulo: 'Nail Art Perla & Cromo',
-      categoria: 'Uñas',
-      imagenUrl: 'https://images.unsplash.com/photo-1632345031435-8727f6897d53?auto=format&fit=crop&w=600&q=80'
-    }
-  ]);
-
-  // ==================== 2. CATÁLOGO REAL POR CATEGORÍA ====================
+  // ==================== 1. CATÁLOGO REAL Y CARRUSEL DE PORTAFOLIO SINCRONIZADO ====================
   readonly categorias = this.servicioApi.categoriasDisponibles;
   readonly categoriaSeleccionada = signal<CategoriaServicio>('Pestañas');
   readonly servicioSeleccionado = signal<Servicio | null>(null);
@@ -154,6 +127,36 @@ export class ClientBookingComponent implements OnInit {
   readonly serviciosDeCategoria = computed<Servicio[]>(() => {
     const agrupados = this.servicioApi.serviciosPorCategoria();
     return agrupados[this.categoriaSeleccionada()] ?? [];
+  });
+
+  /**
+   * Alimenta el carrusel horizontal con las fotos reales de los servicios de la categoría activa
+   * (priorizando o incluyendo la galería del servicio seleccionado).
+   */
+  readonly portafolioCarrusel = computed<ItemPortafolio[]>(() => {
+    const servicios = this.serviciosDeCategoria();
+    const items: ItemPortafolio[] = [];
+
+    for (const srv of servicios) {
+      const fotos =
+        srv.imagenesUrls && srv.imagenesUrls.length > 0
+          ? srv.imagenesUrls
+          : srv.imagenPrincipalUrl
+            ? [srv.imagenPrincipalUrl]
+            : [this.obtenerFallbackFoto(srv.categoria)];
+
+      fotos.forEach((url, index) => {
+        items.push({
+          id: `${srv.id}-${index}`,
+          servicio: srv,
+          titulo: srv.nombreServicio,
+          categoria: srv.categoria,
+          imagenUrl: url
+        });
+      });
+    }
+
+    return items;
   });
 
   // ==================== 3. ESTILISTAS REALES ("Cualquiera disponible" fija con id: null) ====================
@@ -306,6 +309,32 @@ export class ClientBookingComponent implements OnInit {
 
   seleccionarServicio(srv: Servicio): void {
     this.servicioSeleccionado.set(srv);
+  }
+
+  seleccionarDesdePortafolio(item: ItemPortafolio): void {
+    if (this.categoriaSeleccionada() !== item.categoria) {
+      this.categoriaSeleccionada.set(item.categoria);
+    }
+    this.servicioSeleccionado.set(item.servicio);
+  }
+
+  obtenerMiniaturaServicio(srv: Servicio): string {
+    return (
+      srv.imagenPrincipalUrl ||
+      srv.imagenesUrls?.[0] ||
+      this.obtenerFallbackFoto(srv.categoria)
+    );
+  }
+
+  private obtenerFallbackFoto(categoria: CategoriaServicio): string {
+    switch (categoria) {
+      case 'Pestañas':
+        return 'https://images.unsplash.com/photo-1583001931096-959e9a1a6223?auto=format&fit=crop&w=600&q=80';
+      case 'Uñas':
+        return 'https://images.unsplash.com/photo-1604654894610-df63bc536371?auto=format&fit=crop&w=600&q=80';
+      case 'Cejas y Rostro':
+        return 'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?auto=format&fit=crop&w=600&q=80';
+    }
   }
 
   seleccionarEstilista(id: number | null): void {

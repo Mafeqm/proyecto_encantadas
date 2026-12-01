@@ -27,7 +27,8 @@ CREATE TYPE estado_cita_enum AS ENUM (
     'Pendiente',
     'Confirmada',
     'Completada',
-    'Cancelada_por_retraso'
+    'Cancelada_por_retraso',
+    'Cancelada_por_clienta'
 );
 
 COMMENT ON TYPE estado_cita_enum IS 
@@ -35,7 +36,8 @@ COMMENT ON TYPE estado_cita_enum IS
  - Pendiente: Cita agendada por la clienta sin confirmación aún.
  - Confirmada: Cita validada por la clienta/salón.
  - Completada: Servicio prestado con éxito.
- - Cancelada_por_retraso: Aplicado cuando la clienta excede la tolerancia máxima de 15 a 20 minutos de retraso.';
+ - Cancelada_por_retraso: Aplicado cuando la clienta excede la tolerancia máxima de 15 a 20 minutos de retraso.
+ - Cancelada_por_clienta: Cancelación confirmada por la clienta vía WhatsApp u otro canal.';
 
 CREATE TYPE categoria_servicio_enum AS ENUM (
     'Uñas',
@@ -56,7 +58,9 @@ CREATE TABLE clientas (
     id_clienta BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     nombre VARCHAR(100) NOT NULL,
     numero_whatsapp VARCHAR(20) NOT NULL UNIQUE,
-    fecha_registro TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+    fecha_registro TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    acepta_recordatorios_whatsapp BOOLEAN NOT NULL DEFAULT TRUE,
+    fecha_ultimo_recordatorio_retoque DATE
 );
 
 COMMENT ON TABLE clientas IS 'Registro de clientas para reservar sin fricción.';
@@ -111,6 +115,17 @@ CREATE TABLE servicios (
 
 COMMENT ON TABLE servicios IS 'Catálogo de servicios de Encantadas con categoría, tipo de aplicación, precio y duración.';
 
+CREATE TABLE servicio_imagenes (
+    id_servicio BIGINT NOT NULL,
+    orden INT NOT NULL,
+    imagen_url VARCHAR(500) NOT NULL,
+    PRIMARY KEY (id_servicio, orden),
+    CONSTRAINT fk_servicio_imagenes_servicio FOREIGN KEY (id_servicio)
+        REFERENCES servicios (id_servicio) ON DELETE CASCADE
+);
+
+COMMENT ON TABLE servicio_imagenes IS 'Galería ordenada de 1 a 5 fotografías por servicio (orden 0 = foto principal).';
+
 -- -----------------------------------------------------------------------------
 -- 6. TABLA: CITAS / RESERVAS
 -- -----------------------------------------------------------------------------
@@ -124,6 +139,9 @@ CREATE TABLE citas (
     estado estado_cita_enum NOT NULL DEFAULT 'Pendiente',
     observaciones TEXT,
     fecha_creacion TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    confirmacion_whatsapp_enviada BOOLEAN NOT NULL DEFAULT FALSE,
+    recordatorio_2h_enviado BOOLEAN NOT NULL DEFAULT FALSE,
+    fecha_recordatorio_2h TIMESTAMPTZ,
 
     -- Relaciones
     CONSTRAINT fk_citas_clienta FOREIGN KEY (id_clienta)
@@ -215,7 +233,7 @@ DECLARE
     v_bloqueado INT;
     v_cruce_cita INT;
 BEGIN
-    IF NEW.estado = 'Cancelada_por_retraso' THEN
+    IF NEW.estado IN ('Cancelada_por_retraso', 'Cancelada_por_clienta') THEN
         RETURN NEW;
     END IF;
 

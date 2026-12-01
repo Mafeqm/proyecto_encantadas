@@ -8,7 +8,9 @@ import com.encantadas.salon.exception.ResourceNotFoundException;
 import com.encantadas.salon.model.*;
 import com.encantadas.salon.model.enums.EstadoCita;
 import com.encantadas.salon.repository.*;
+import com.encantadas.salon.whatsapp.event.CitaCreadaEvent;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,6 +30,7 @@ public class CitaService {
     private final ServicioRepository servicioRepository;
     private final BloqueoHorarioRepository bloqueoHorarioRepository;
     private final PagoComisionRepository pagoComisionRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     private static final LocalTime HORA_INICIO_LOCAL = LocalTime.of(9, 0);
     private static final LocalTime HORA_MAX_INICIO_LOCAL = LocalTime.of(18, 30);
@@ -90,6 +93,10 @@ public class CitaService {
                 .build();
 
         Cita citaGuardada = citaRepository.save(cita);
+
+        // Publicar evento para disparar la confirmación por WhatsApp tras el commit de la transacción
+        eventPublisher.publishEvent(new CitaCreadaEvent(citaGuardada.getIdCita()));
+
         return mapToResponseDTO(citaGuardada, null);
     }
 
@@ -103,8 +110,9 @@ public class CitaService {
         Cita cita = citaRepository.findById(idCita)
                 .orElseThrow(() -> new ResourceNotFoundException("Cita no encontrada con ID: " + idCita));
 
-        if (cita.getEstado() == EstadoCita.Cancelada_por_retraso) {
-            throw new IllegalArgumentException("No se puede completar una cita previamente cancelada por retraso.");
+        if (cita.getEstado() == EstadoCita.Cancelada_por_retraso
+                || cita.getEstado() == EstadoCita.Cancelada_por_clienta) {
+            throw new IllegalArgumentException("No se puede completar una cita previamente cancelada.");
         }
 
         // Cambiar estado a Completada
@@ -133,6 +141,36 @@ public class CitaService {
         cita.setEstado(EstadoCita.Cancelada_por_retraso);
         Cita citaActualizada = citaRepository.save(cita);
         return mapToResponseDTO(citaActualizada, null);
+    }
+
+    /**
+     * Confirma una cita pendiente a partir de la respuesta positiva de la clienta en WhatsApp.
+     */
+    @Transactional
+    public Cita confirmarCitaDesdeWhatsApp(Long idCita) {
+        Cita cita = citaRepository.findByIdConDetalles(idCita)
+                .orElseThrow(() -> new ResourceNotFoundException("Cita no encontrada con ID: " + idCita));
+
+        if (cita.getEstado() == EstadoCita.Pendiente) {
+            cita.setEstado(EstadoCita.Confirmada);
+            return citaRepository.save(cita);
+        }
+        return cita;
+    }
+
+    /**
+     * Cancela una cita próxima a solicitud de la clienta vía WhatsApp, liberando el horario.
+     */
+    @Transactional
+    public Cita cancelarPorClientaDesdeWhatsApp(Long idCita) {
+        Cita cita = citaRepository.findByIdConDetalles(idCita)
+                .orElseThrow(() -> new ResourceNotFoundException("Cita no encontrada con ID: " + idCita));
+
+        if (cita.getEstado() == EstadoCita.Pendiente || cita.getEstado() == EstadoCita.Confirmada) {
+            cita.setEstado(EstadoCita.Cancelada_por_clienta);
+            return citaRepository.save(cita);
+        }
+        return cita;
     }
 
     private void validarHorarioComercial(OffsetDateTime inicio, OffsetDateTime fin) {

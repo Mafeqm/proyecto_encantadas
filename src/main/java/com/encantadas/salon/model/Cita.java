@@ -47,6 +47,17 @@ public class Cita {
     @Column(name = "fecha_creacion", nullable = false, updatable = false)
     private OffsetDateTime fechaCreacion;
 
+    @Column(name = "confirmacion_whatsapp_enviada", nullable = false)
+    @Builder.Default
+    private Boolean confirmacionWhatsappEnviada = false;
+
+    @Column(name = "recordatorio_2h_enviado", nullable = false)
+    @Builder.Default
+    private Boolean recordatorio2hEnviado = false;
+
+    @Column(name = "fecha_recordatorio_2h")
+    private OffsetDateTime fechaRecordatorio2h;
+
     @PrePersist
     public void prePersist() {
         if (fechaCreacion == null) {
@@ -54,6 +65,12 @@ public class Cita {
         }
         if (estado == null) {
             estado = EstadoCita.Pendiente;
+        }
+        if (confirmacionWhatsappEnviada == null) {
+            confirmacionWhatsappEnviada = false;
+        }
+        if (recordatorio2hEnviado == null) {
+            recordatorio2hEnviado = false;
         }
     }
 }

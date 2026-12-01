@@ -3,7 +3,7 @@ import { DashboardLayoutComponent } from './layouts/dashboard-layout/dashboard-l
 import { DashboardHomeComponent } from './features/dashboard/dashboard-home.component';
 import { DashboardComponent } from './features/dashboard/dashboard.component';
 import { ClientasComponent } from './features/clientas/clientas.component';
-import { ServiciosComponent } from './features/servicios/servicios.component';
+import { ServiceCatalogComponent } from './features/servicios/service-catalog.component';
 import { EquipoComponent } from './features/equipo/equipo.component';
 import { ClientBookingComponent } from './features/booking/client-booking.component';
 import { LoginComponent } from './features/auth/login.component';
@@ -68,7 +68,7 @@ export const routes: Routes = [
       },
       {
         path: 'servicios',
-        component: ServiciosComponent,
+        component: ServiceCatalogComponent,
         canActivate: [roleGuard(['ADMIN'])]
       },
       {

@@ -1,0 +1,60 @@
+# =============================================================================
+# CONFIGURACIÓN PRINCIPAL - SALÓN DE BELLEZA "ENCANTADAS"
+# =============================================================================
+server:
+  port: 8080
+
+spring:
+  application:
+    name: encantadas-salon-api
+
+  servlet:
+    multipart:
+      enabled: true
+      max-file-size: 5MB
+      max-request-size: 30MB
+
+  datasource:
+    url: jdbc:postgresql://localhost:5432/encantadas_db
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:postgres}
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+
+# Configuración JWT (JSON Web Token)
+app:
+  jwt:
+    secret: ${JWT_SECRET:EncantadasSalonBeautySuperSecretKeyForJWTAuth2026SecurePass}
+    expiration-ms: 86400000
+  upload:
+    dir: ${APP_UPLOAD_DIR:./uploads/servicios}
+    public-path: /uploads/servicios
+    max-file-size-bytes: 5242880
+
+# Integración WhatsApp Cloud API de Meta & Tareas Programadas
+whatsapp:
+  enabled: ${WHATSAPP_ENABLED:false}
+  api-url: https://graph.facebook.com
+  api-version: v20.0
+  phone-number-id: ${WHATSAPP_PHONE_NUMBER_ID:104928374650192}
+  access-token: ${WHATSAPP_ACCESS_TOKEN:EAA_REEMPLAZAR_CON_TOKEN_PERMANENTE_DE_META}
+  webhook-verify-token: ${WHATSAPP_WEBHOOK_VERIFY_TOKEN:encantadas_verify_token_2026}
+  default-country-code: "57"
+  connect-timeout-ms: 5000
+  read-timeout-ms: 8000
+  jobs:
+    # Revisa cada 5 minutos las citas cuya hora de inicio esté en ventana ~2h
+    reminder-2h-fixed-delay-ms: 300000
+    reminder-2h-min-window-minutes: 105
+    reminder-2h-max-window-minutes: 135
+    # Ejecuta diariamente a las 10:00 AM (America/Bogota) para retoque de pestañas (15 días)
+    lash-retouch-cron: "0 0 10 * * *"
+    lash-retouch-interval-days: 15

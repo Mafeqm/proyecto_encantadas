@@ -4,31 +4,38 @@ import { Injectable, signal, computed } from '@angular/core';
   providedIn: 'root'
 })
 export class UiStateService {
-  // Estado privado mutable con Signals
   private readonly _pageTitle = signal<string>('Dashboard');
-  private readonly _isSidebarOpen = signal<boolean>(false); // Para drawer móvil
-  private readonly _isSidebarCollapsed = signal<boolean>(false); // Para modo compacto desktop
+  private readonly _sidebarOpen = signal<boolean>(false);
+  private readonly _isSidebarCollapsed = signal<boolean>(false);
   private readonly _unreadNotifications = signal<number>(3);
 
-  // Lecturas públicas (Readonly Signals)
+  /** Título de la vista activa para mostrar en el Topbar */
   readonly pageTitle = this._pageTitle.asReadonly();
-  readonly isSidebarOpen = this._isSidebarOpen.asReadonly();
+
+  /** Estado de apertura del menú lateral en dispositivos móviles */
+  readonly sidebarOpen = this._sidebarOpen.asReadonly();
+  readonly isSidebarOpen = this._sidebarOpen.asReadonly();
+
   readonly isSidebarCollapsed = this._isSidebarCollapsed.asReadonly();
   readonly unreadNotifications = this._unreadNotifications.asReadonly();
 
-  // Signal computado para el punto ámbar de alerta
-  readonly hasNotifications = computed(() => this._unreadNotifications() > 0);
+  /** Indicador reactivo para el punto Ámbar de notificaciones */
+  readonly hasNotifications = computed<boolean>(() => this._unreadNotifications() > 0);
 
   setPageTitle(title: string): void {
     this._pageTitle.set(title);
   }
 
+  openMobileSidebar(): void {
+    this._sidebarOpen.set(true);
+  }
+
   toggleMobileSidebar(): void {
-    this._isSidebarOpen.update(open => !open);
+    this._sidebarOpen.update(open => !open);
   }
 
   closeMobileSidebar(): void {
-    this._isSidebarOpen.set(false);
+    this._sidebarOpen.set(false);
   }
 
   toggleDesktopCollapse(): void {
@@ -39,4 +46,3 @@ export class UiStateService {
     this._unreadNotifications.set(0);
   }
 }
-

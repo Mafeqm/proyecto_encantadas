@@ -55,6 +55,28 @@ export class AuthService {
     return role !== null && allowedRoles.includes(role);
   }
 
+  /**
+   * Permite iniciar sesión simulada en modo demostración cuando el backend local está apagado.
+   */
+  iniciarSesionDemo(username: string, rol: UserRole): AuthResponse {
+    const esEstilista = rol === 'ESTILISTA';
+    const response: AuthResponse = {
+      token: `demo-jwt-token-${rol.toLowerCase()}-${Date.now()}`,
+      rol,
+      nombre: esEstilista ? 'Valentina Morales' : 'Administradora',
+      estilistaId: esEstilista ? 1 : undefined
+    };
+
+    const user: AuthUser = {
+      username,
+      nombre: response.nombre ?? username,
+      rol: response.rol,
+      estilistaId: response.estilistaId
+    };
+    this.persistSession(response.token, user);
+    return response;
+  }
+
   private persistSession(token: string, user: AuthUser): void {
     localStorage.setItem(TOKEN_STORAGE_KEY, token);
     localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user));

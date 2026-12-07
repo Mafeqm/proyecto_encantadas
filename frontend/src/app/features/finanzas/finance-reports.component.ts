@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   Component,
   OnInit,
@@ -30,10 +31,25 @@ import { ReporteApiService } from '../../core/services/reporte-api.service';
 import { ServicioApiService } from '../../core/services/servicio-api.service';
 import { Estilista } from '../../core/models/estilista.model';
 import {
+  DetalleCitaFinanza,
   LiquidacionEstilista,
   PeriodoReporte,
   ReporteFinancieroResponse
 } from '../../core/models/reporte-financiero.model';
+
+export interface CitaMuestraFinanza {
+  citaId: number;
+  fecha: string;          // YYYY-MM-DD
+  fechaHoraInicio: string;
+  estilistaId: number;
+  nombreEstilista: string;
+  avatarUrl: string;
+  nombreClienta: string;
+  nombreServicio: string;
+  valorFinal: number;
+  enPromocion: boolean;
+  estado: 'COMPLETADA' | 'CANCELADA_POR_RETRASO' | 'CONFIRMADA';
+}
 
 export interface OpcionPeriodo {
   codigo: PeriodoReporte;
@@ -123,11 +139,112 @@ export class FinanceReportsComponent implements OnInit {
     return reales.length > 0 ? reales : this.fallbackEstilistas;
   });
 
-  // ==================== 2. ESTADO DE EXPANSIÓN DE FILAS BENTO ====================
+  // ==================== 2. ESTADO DE EXPANSIÓN Y CITAS DE MUESTRA ====================
   readonly estilistasExpandidasIds = signal<ReadonlySet<number>>(new Set<number>());
+  readonly backendConectado = signal<boolean>(true);
+  readonly citasMuestraFinanzas = signal<CitaMuestraFinanza[]>(this.construirCitasMuestra());
 
-  // ==================== 3. KPIs COMPUTADOS DESDE reporteActual ====================
-  readonly reporte = this.reporteApi.reporteActual;
+  /**
+   * Computed Signal de respaldo: aplica las reglas financieras reales sobre citasMuestraFinanzas
+   * cuando el backend no está conectado (filtrando por rango de fechas y estilista).
+   */
+  readonly reporteLocalMuestra = computed<ReporteFinancieroResponse>(() => {
+    const inicio = this.fechaInicio();
+    const fin = this.fechaFin();
+    const estFiltro = this.estilistaSeleccionadaId();
+
+    const filtradas = this.citasMuestraFinanzas().filter(c => {
+      const enRango = c.fecha >= inicio && c.fecha <= fin;
+      const deEstilista = estFiltro === null || c.estilistaId === estFiltro;
+      return enRango && deEstilista;
+    });
+
+    let ingresosTotales = 0;
+    let comisionesTotales = 0;
+    let gananciaNetaSalon = 0;
+    let totalCompletadas = 0;
+    let totalCanceladasRetraso = 0;
+
+    const porEstilista = new Map<number, LiquidacionEstilista>();
+
+    for (const cita of filtradas) {
+      if (cita.estado === 'CANCELADA_POR_RETRASO') {
+        totalCanceladasRetraso++;
+        continue;
+      }
+      if (cita.estado !== 'COMPLETADA') {
+        continue;
+      }
+
+      totalCompletadas++;
+      const porcentaje: 45 | 50 = cita.enPromocion ? 50 : 45;
+      const comision = Math.round(cita.valorFinal * (porcentaje / 100));
+      const gananciaSalon = cita.valorFinal - comision;
+
+      ingresosTotales += cita.valorFinal;
+      comisionesTotales += comision;
+      gananciaNetaSalon += gananciaSalon;
+
+      const detalle: DetalleCitaFinanza = {
+        citaId: cita.citaId,
+        fechaHoraInicio: cita.fechaHoraInicio,
+        nombreClienta: cita.nombreClienta,
+        nombreServicio: cita.nombreServicio,
+        valorFinal: cita.valorFinal,
+        enPromocion: cita.enPromocion,
+        porcentajeComision: porcentaje,
+        comisionEstilista: comision,
+        gananciaSalon
+      };
+
+      const existente = porEstilista.get(cita.estilistaId);
+      if (existente) {
+        existente.cantidadServiciosNormales += cita.enPromocion ? 0 : 1;
+        existente.cantidadServiciosPromo += cita.enPromocion ? 1 : 0;
+        existente.totalServiciosCompletados += 1;
+        existente.totalFacturado += cita.valorFinal;
+        existente.comisionAPagar += comision;
+        existente.gananciaSalon += gananciaSalon;
+        existente.detallesCitas.push(detalle);
+      } else {
+        porEstilista.set(cita.estilistaId, {
+          estilistaId: cita.estilistaId,
+          nombre: cita.nombreEstilista,
+          avatarUrl: cita.avatarUrl,
+          cantidadServiciosNormales: cita.enPromocion ? 0 : 1,
+          cantidadServiciosPromo: cita.enPromocion ? 1 : 0,
+          totalServiciosCompletados: 1,
+          totalFacturado: cita.valorFinal,
+          comisionAPagar: comision,
+          gananciaSalon,
+          detallesCitas: [detalle]
+        });
+      }
+    }
+
+    const liquidaciones = Array.from(porEstilista.values()).sort(
+      (a, b) => b.totalFacturado - a.totalFacturado
+    );
+
+    return {
+      fechaInicio: inicio,
+      fechaFin: fin,
+      ingresosTotales,
+      comisionesTotalesAPagar: comisionesTotales,
+      gananciaNetaSalon,
+      totalCitasCompletadas: totalCompletadas,
+      totalCitasCanceladasPorRetraso: totalCanceladasRetraso,
+      liquidacionesPorEstilista: liquidaciones
+    };
+  });
+
+  // ==================== 3. KPIs COMPUTADOS DESDE REPORTE ACTIVO ====================
+  readonly reporte = computed<ReporteFinancieroResponse | null>(() => {
+    if (this.backendConectado()) {
+      return this.reporteApi.reporteActual();
+    }
+    return this.reporteLocalMuestra();
+  });
 
   readonly ingresosTotales = computed<number>(
     () => this.reporte()?.ingresosTotales ?? 0
@@ -340,15 +457,17 @@ export class FinanceReportsComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (res: ReporteFinancieroResponse) => {
-          // Expande automáticamente la primera estilista si solo hay una seleccionada
+          this.backendConectado.set(true);
           if (res.liquidacionesPorEstilista.length === 1) {
             this.estilistasExpandidasIds.set(
               new Set([res.liquidacionesPorEstilista[0].estilistaId])
             );
           }
         },
-        error: () => {
-          // El mensaje de error queda disponible en reporteApi.error()
+        error: (err: HttpErrorResponse) => {
+          if (err.status === 0) {
+            this.backendConectado.set(false);
+          }
         }
       });
   }
@@ -399,5 +518,114 @@ export class FinanceReportsComponent implements OnInit {
   private escaparCsv(texto: string): string {
     const limpio = (texto ?? '').replace(/"/g, '""');
     return `"${limpio}"`;
+  }
+
+  private construirCitasMuestra(): CitaMuestraFinanza[] {
+    const hoy = new Date();
+    const hoyIso = this.toIsoDate(hoy);
+
+    const ayer = new Date(hoy);
+    ayer.setDate(hoy.getDate() - 1);
+    const ayerIso = this.toIsoDate(ayer);
+
+    const hace5Dias = new Date(hoy);
+    hace5Dias.setDate(hoy.getDate() - 5);
+    const hace5DiasIso = this.toIsoDate(hace5Dias);
+
+    const inicioMesIso = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-02`;
+
+    return [
+      {
+        citaId: 201,
+        fecha: hoyIso,
+        fechaHoraInicio: `${hoyIso}T09:30:00-05:00`,
+        estilistaId: 1,
+        nombreEstilista: 'Valentina Morales',
+        avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80',
+        nombreClienta: 'Lucía Fernández',
+        nombreServicio: 'Pestañas Volumen Ruso',
+        valorFinal: 130000,
+        enPromocion: false,
+        estado: 'COMPLETADA'
+      },
+      {
+        citaId: 202,
+        fecha: hoyIso,
+        fechaHoraInicio: `${hoyIso}T11:30:00-05:00`,
+        estilistaId: 1,
+        nombreEstilista: 'Valentina Morales',
+        avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80',
+        nombreClienta: 'Daniela Ospina',
+        nombreServicio: 'Mega-Volumen',
+        valorFinal: 145000,
+        enPromocion: true,
+        estado: 'COMPLETADA'
+      },
+      {
+        citaId: 203,
+        fecha: hoyIso,
+        fechaHoraInicio: `${hoyIso}T14:00:00-05:00`,
+        estilistaId: 2,
+        nombreEstilista: 'Camila Restrepo',
+        avatarUrl: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=200&q=80',
+        nombreClienta: 'Paula Andrea Gómez',
+        nombreServicio: 'Acrílico Esculpido Talla 3',
+        valorFinal: 130000,
+        enPromocion: false,
+        estado: 'COMPLETADA'
+      },
+      {
+        citaId: 204,
+        fecha: hoyIso,
+        fechaHoraInicio: `${hoyIso}T16:30:00-05:00`,
+        estilistaId: 2,
+        nombreEstilista: 'Camila Restrepo',
+        avatarUrl: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=200&q=80',
+        nombreClienta: 'Valeria Castaño',
+        nombreServicio: 'Semipermanentes - Manos',
+        valorFinal: 45000,
+        enPromocion: false,
+        estado: 'CANCELADA_POR_RETRASO'
+      },
+      {
+        citaId: 205,
+        fecha: ayerIso,
+        fechaHoraInicio: `${ayerIso}T10:00:00-05:00`,
+        estilistaId: 3,
+        nombreEstilista: 'Sofía Mendoza',
+        avatarUrl: 'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=200&q=80',
+        nombreClienta: 'Carolina Jaramillo',
+        nombreServicio: 'Micropigmentación de Cejas',
+        valorFinal: 250000,
+        enPromocion: true,
+        estado: 'COMPLETADA'
+      },
+      {
+        citaId: 206,
+        fecha: hace5DiasIso,
+        fechaHoraInicio: `${hace5DiasIso}T15:00:00-05:00`,
+        estilistaId: 4,
+        nombreEstilista: 'Mariana Duarte',
+        avatarUrl: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=200&q=80',
+        nombreClienta: 'Natalia Echeverri',
+        nombreServicio: 'Tech Gel #3-4',
+        valorFinal: 100000,
+        enPromocion: false,
+        estado: 'COMPLETADA'
+      },
+      {
+        citaId: 207,
+        fecha: inicioMesIso,
+        fechaHoraInicio: `${inicioMesIso}T11:00:00-05:00`,
+        estilistaId: 1,
+        nombreEstilista: 'Valentina Morales',
+        avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80',
+        nombreClienta: 'Isabela Torres',
+        nombreServicio: 'Efecto Aura',
+        valorFinal: 125000,
+        enPromocion: true,
+        estado: 'COMPLETADA'
+      }
+    ];
   }
 }

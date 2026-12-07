@@ -115,12 +115,16 @@ export class DashboardHomeComponent {
     const partes = this.selectedDate().split('-');
     return Number(partes[2] ?? this.fechaHoy.getDate());
   });
+  readonly selectedDay = this.diaSeleccionadoNumero;
 
   readonly diasCalendario = computed<DiaCalendario[]>(() => {
     const anio = this.anioActual();
     const mes = this.mesIndexActual();
     const primerDiaSemana = new Date(anio, mes, 1).getDay();
     const totalDiasMes = new Date(anio, mes + 1, 0).getDate();
+    const diasConCitasMuestra = new Set<number>(
+      this.citasMuestra().map(c => Number(c.fecha.split('-')[2]))
+    );
 
     const celdas: DiaCalendario[] = [];
     for (let i = 0; i < primerDiaSemana; i++) {
@@ -131,14 +135,14 @@ export class DashboardHomeComponent {
       const mm = String(mes + 1).padStart(2, '0');
       const dd = String(dia).padStart(2, '0');
       const fechaIso = `${anio}-${mm}-${dd}`;
-      const esPar = dia % 2 === 0;
-      const esMultiploTres = dia % 3 === 0;
+      const tieneMuestra = diasConCitasMuestra.has(dia);
+      const esDiaConcurrido = dia % 3 === 0 || dia === this.fechaHoy.getDate();
 
       celdas.push({
         numero: dia,
         fechaIso,
-        tieneCitas: esPar || esMultiploTres,
-        tipoIndicador: esMultiploTres ? 'amber' : 'teal'
+        tieneCitas: tieneMuestra || dia % 2 === 0,
+        tipoIndicador: esDiaConcurrido ? 'amber' : 'teal'
       });
     }
 
@@ -146,10 +150,31 @@ export class DashboardHomeComponent {
   });
 
   // ==================== 2. CITAS DEL DÍA Y KPIs DINÁMICOS CON computed() ====================
-  readonly citasDelDia = this.citaApi.citasDelDia;
+  readonly backendConectado = signal<boolean>(true);
+
+  private readonly avataresEstilistas: Readonly<Record<string, string>> = {
+    'Valentina Morales': 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80',
+    'Camila Restrepo': 'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=200&q=80',
+    'Sofía Mendoza': 'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=200&q=80',
+    'Isabela Vargas': 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=200&q=80',
+    'Mariana Duarte': 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=200&q=80'
+  };
+
+  /** Signal con citas de muestra para visualización inmediata y filtrado reactivo cuando no hay backend activo */
+  readonly citasMuestra = signal<CitaResponse[]>(this.construirCitasMuestra());
+
+  /** Computed Signal que expone citas reales del backend o filtra citasMuestra por el día seleccionado */
+  readonly citasDelDia = computed<CitaResponse[]>(() => {
+    if (this.backendConectado()) {
+      return this.citaApi.citasDelDia();
+    }
+    const day = this.selectedDay();
+    return this.citasMuestra().filter(c => Number(c.fecha.split('-')[2]) === day);
+  });
 
   /** Total de reservas del día */
   readonly totalReservasDia = computed<number>(() => this.citasDelDia().length);
+  readonly variacionReservas = signal<string>('+12%');
 
   /** Ingresos totales del día (suma de valorFinal o precioBase en citas COMPLETADA / CONFIRMADA) */
   readonly ingresosTotalesDia = computed<number>(() =>
@@ -230,6 +255,14 @@ export class DashboardHomeComponent {
     },
     {
       id: 4,
+      nombre: 'Isabela Vargas',
+      especialidad: 'Colorimetría & Balayage',
+      avatarUrl: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=200&q=80',
+      estado: 'En Descanso',
+      proximaHora: 'Regresa 02:00 PM'
+    },
+    {
+      id: 5,
       nombre: 'Mariana Duarte',
       especialidad: 'Manicura Rusa & Spa',
       avatarUrl: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=200&q=80',
@@ -260,10 +293,14 @@ export class DashboardHomeComponent {
       .obtenerCitasPorFecha(fecha)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
+        next: () => {
+          this.backendConectado.set(true);
+        },
         error: () => {
+          this.backendConectado.set(false);
           this.mostrarToast(
             'error',
-            `No fue posible obtener las citas del ${fecha}. Verifica la conexión con el servidor.`
+            `Mostrando agenda local de muestra para ${fecha} (backend desconectado).`
           );
         }
       });
@@ -453,6 +490,101 @@ export class DashboardHomeComponent {
 
   cerrarToast(): void {
     this.toast.set(null);
+  }
+
+  getAvatarEstilista(nombreEstilista: string): string {
+    return (
+      this.avataresEstilistas[nombreEstilista] ??
+      'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80'
+    );
+  }
+
+  private construirCitasMuestra(): CitaResponse[] {
+    const hoyDia = this.fechaHoy.getDate();
+    const anio = this.fechaHoy.getFullYear();
+    const mm = String(this.fechaHoy.getMonth() + 1).padStart(2, '0');
+    const fechaHoyIso = `${anio}-${mm}-${String(hoyDia).padStart(2, '0')}`;
+    const diaSiguiente = hoyDia < 28 ? hoyDia + 1 : 1;
+    const fechaMananaIso = `${anio}-${mm}-${String(diaSiguiente).padStart(2, '0')}`;
+
+    return [
+      {
+        id: 1,
+        clientaId: 11,
+        nombreClienta: 'Lucía Fernández',
+        telefonoClienta: '3004128890',
+        estilistaId: 1,
+        nombreEstilista: 'Valentina Morales',
+        servicioId: 50,
+        nombreServicio: 'Pestañas Volumen Ruso',
+        duracionMinutos: 90,
+        precioBase: 130000,
+        fecha: fechaHoyIso,
+        horaInicio: '09:30',
+        horaFin: '11:00',
+        estado: 'COMPLETADA',
+        valorFinal: 130000,
+        enPromocion: false,
+        comisionEstilista: 58500
+      },
+      {
+        id: 2,
+        clientaId: 12,
+        nombreClienta: 'Paula Andrea Gómez',
+        telefonoClienta: '3115902341',
+        estilistaId: 2,
+        nombreEstilista: 'Camila Restrepo',
+        servicioId: 5,
+        nombreServicio: 'Semipermanentes - Manos',
+        duracionMinutos: 90,
+        precioBase: 45000,
+        fecha: fechaHoyIso,
+        horaInicio: '11:00',
+        horaFin: '12:30',
+        estado: 'CONFIRMADA',
+        valorFinal: null,
+        enPromocion: false,
+        comisionEstilista: null
+      },
+      {
+        id: 3,
+        clientaId: 13,
+        nombreClienta: 'Daniela Ospina',
+        telefonoClienta: '3158213319',
+        estilistaId: 3,
+        nombreEstilista: 'Sofía Mendoza',
+        servicioId: 40,
+        nombreServicio: 'Laminado de cejas + diseño',
+        duracionMinutos: 60,
+        precioBase: 80000,
+        fecha: fechaHoyIso,
+        horaInicio: '14:30',
+        horaFin: '15:30',
+        estado: 'PENDIENTE',
+        valorFinal: null,
+        enPromocion: false,
+        comisionEstilista: null
+      },
+      {
+        id: 4,
+        clientaId: 14,
+        nombreClienta: 'Carolina Jaramillo',
+        telefonoClienta: '3209941020',
+        estilistaId: 5,
+        nombreEstilista: 'Mariana Duarte',
+        servicioId: 14,
+        nombreServicio: 'Acrílico Talla 1-2',
+        duracionMinutos: 120,
+        precioBase: 90000,
+        fecha: fechaMananaIso,
+        horaInicio: '10:00',
+        horaFin: '12:00',
+        estado: 'CONFIRMADA',
+        valorFinal: null,
+        enPromocion: false,
+        comisionEstilista: null
+      }
+    ];
   }
 
   private toIsoDate(date: Date): string {

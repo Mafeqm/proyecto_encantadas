@@ -1,0 +1,431 @@
+<section class="relative pb-10 space-y-6">
+
+  <!-- Manchas difuminadas de acuarela estilo Cupertino -->
+  <div class="pointer-events-none fixed top-24 right-10 w-96 h-96 rounded-full bg-purple-300 blur-3xl opacity-30 -z-10"></div>
+  <div class="pointer-events-none fixed bottom-10 left-10 w-96 h-96 rounded-full bg-pink-200 blur-3xl opacity-30 -z-10"></div>
+
+  <!-- ==================== 1. CABECERA + BUSCADOR INSTANTÁNEO ==================== -->
+  <header class="bg-white/60 backdrop-blur-md rounded-3xl p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white/40 space-y-5">
+    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div>
+        <span class="text-xs font-semibold uppercase tracking-widest text-purple-400">
+          Fidelización &amp; Seguimiento
+        </span>
+        <h2 class="text-xl font-semibold text-slate-800 mt-0.5">
+          Directorio de Clientas
+        </h2>
+        <p class="text-xs text-slate-400 mt-0.5">
+          Consulta historial de visitas, contacto directo por WhatsApp y control de puntualidad.
+        </p>
+      </div>
+
+      <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+        <!-- Buscador instantáneo con Signal -->
+        <div class="relative w-full sm:w-80">
+          <lucide-icon
+            [img]="icons.Search"
+            [strokeWidth]="iconStrokeWidth"
+            class="w-4 h-4 text-purple-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none">
+          </lucide-icon>
+          <input
+            type="text"
+            [value]="busqueda()"
+            (input)="onBuscarInput($event)"
+            placeholder="Buscar por nombre o WhatsApp..."
+            class="w-full pl-10 pr-9 py-2.5 rounded-full bg-white/80 border border-purple-100/70 text-xs sm:text-sm text-slate-700 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-400 transition-all" />
+
+          @if (busqueda().length > 0) {
+            <button
+              type="button"
+              (click)="actualizarBusqueda('')"
+              aria-label="Limpiar búsqueda"
+              class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+              <lucide-icon [img]="icons.X" [strokeWidth]="iconStrokeWidth" class="w-3.5 h-3.5"></lucide-icon>
+            </button>
+          }
+        </div>
+
+        <button
+          type="button"
+          (click)="abrirModalNuevaClienta()"
+          class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-teal-400 hover:bg-teal-500 active:scale-[0.99] text-white text-xs font-semibold shadow-[0_10px_25px_-5px_rgba(45,212,191,0.5)] transition-all shrink-0">
+          <lucide-icon [img]="icons.Plus" [strokeWidth]="iconStrokeWidth" class="w-4 h-4"></lucide-icon>
+          <span>Nueva Clienta</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Píldoras de filtro + Mini KPIs -->
+    <div class="pt-4 border-t border-purple-100/50 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          (click)="filtroActivo.set('TODAS')"
+          [ngClass]="filtroActivo() === 'TODAS' ? 'bg-teal-400 text-white shadow-md' : 'bg-white/75 text-slate-600'"
+          class="px-4 py-2 rounded-full text-xs font-semibold transition-all">
+          Todas ({{ totalClientas() }})
+        </button>
+
+        <button
+          type="button"
+          (click)="filtroActivo.set('CON_RETRASOS')"
+          [ngClass]="filtroActivo() === 'CON_RETRASOS' ? 'bg-teal-400 text-white shadow-md' : 'bg-white/75 text-slate-600'"
+          class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold transition-all">
+          <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+          <span>Con historial de retraso ({{ clientasConRetrasosCount() }})</span>
+        </button>
+      </div>
+
+      <div class="flex items-center gap-4 text-xs text-purple-400 font-medium">
+        <span>{{ totalVisitasAcumuladas() }} visitas completadas en estudio</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== 2. LISTA LIMPIA SIN <TABLE> RÍGIDO ==================== -->
+  <section class="bg-white/60 backdrop-blur-md rounded-3xl p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white/40">
+
+    <!-- Encabezado de columnas flexible (solo visible en desktop) -->
+    <div class="hidden lg:grid lg:grid-cols-12 gap-4 px-4 pb-3 text-[11px] font-semibold uppercase tracking-wider text-purple-400 border-b border-purple-100/50">
+      <div class="col-span-4">Clienta</div>
+      <div class="col-span-3">WhatsApp Directo</div>
+      <div class="col-span-2 text-center">Visitas</div>
+      <div class="col-span-2">Última Atención</div>
+      <div class="col-span-1 text-right">Historial</div>
+    </div>
+
+    @if (clientasFiltradas().length === 0) {
+      <div class="py-12 text-center space-y-2">
+        <p class="text-sm font-semibold text-slate-700">
+          No se encontraron clientas con "{{ busqueda() }}"
+        </p>
+        <p class="text-xs text-slate-400">
+          Prueba buscando por otro nombre, número de WhatsApp o limpia el filtro.
+        </p>
+      </div>
+    } @else {
+      <div class="divide-y divide-purple-100/50">
+        @for (clienta of clientasFiltradas(); track clienta.idClienta) {
+          <div
+            role="button"
+            tabindex="0"
+            (click)="abrirHistorial(clienta)"
+            (keydown.enter)="abrirHistorial(clienta)"
+            class="grid grid-cols-1 lg:grid-cols-12 items-center gap-3 lg:gap-4 py-4 px-4 -mx-2 rounded-2xl
+                   hover:bg-white/75 transition-all cursor-pointer group border-b border-purple-100/50 last:border-b-0">
+
+            <!-- Nombre, Iniciales y Badge Ámbar de Retrasos -->
+            <div class="lg:col-span-4 flex items-center gap-3.5 min-w-0">
+              <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-purple-100 to-teal-50 text-purple-600 font-semibold text-xs flex items-center justify-center shrink-0 shadow-inner">
+                {{ obtenerIniciales(clienta.nombre) }}
+              </div>
+
+              <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="text-sm font-semibold text-slate-800 group-hover:text-teal-700 transition-colors truncate">
+                    {{ clienta.nombre }}
+                  </span>
+
+                  @if (clienta.cancelacionesPorRetraso > 0) {
+                    <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100/90 text-amber-800 border border-amber-300/60">
+                      <lucide-icon [img]="icons.AlertTriangle" [strokeWidth]="iconStrokeWidth" class="w-3 h-3 text-amber-500"></lucide-icon>
+                      <span>{{ clienta.cancelacionesPorRetraso }} retraso{{ clienta.cancelacionesPorRetraso > 1 ? 's' : '' }}</span>
+                    </span>
+                  }
+                </div>
+
+                <p class="text-[11px] text-purple-400 truncate mt-0.5">
+                  Favorito: {{ clienta.servicioFavorito }}
+                </p>
+              </div>
+            </div>
+
+            <!-- WhatsApp + Botón directo wa.me -->
+            <div class="lg:col-span-3 flex items-center justify-between lg:justify-start gap-2.5">
+              <span class="text-xs font-medium text-slate-600 tabular-nums">
+                {{ clienta.numeroWhatsapp }}
+              </span>
+
+              <a
+                [href]="generarEnlaceWhatsapp(clienta.numeroWhatsapp, clienta.nombre)"
+                target="_blank"
+                rel="noopener noreferrer"
+                (click)="$event.stopPropagation()"
+                title="Escribir por WhatsApp"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-teal-400/15 hover:bg-teal-400 text-teal-700 hover:text-white text-[11px] font-semibold transition-all shrink-0">
+                <lucide-icon [img]="icons.MessageCircle" [strokeWidth]="iconStrokeWidth" class="w-3.5 h-3.5"></lucide-icon>
+                <span>wa.me</span>
+              </a>
+            </div>
+
+            <!-- Visitas Completadas -->
+            <div class="lg:col-span-2 flex items-center justify-between lg:justify-center text-xs">
+              <span class="lg:hidden text-purple-400 font-medium">Visitas completadas:</span>
+              <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-50/90 text-teal-700 font-semibold">
+                <lucide-icon [img]="icons.CalendarCheck" [strokeWidth]="iconStrokeWidth" class="w-3.5 h-3.5 text-teal-500"></lucide-icon>
+                <span>{{ clienta.visitasCompletadas }} citas</span>
+              </span>
+            </div>
+
+            <!-- Última Atención -->
+            <div class="lg:col-span-2 flex items-center justify-between lg:justify-start gap-1.5 text-xs text-slate-600">
+              <span class="lg:hidden text-purple-400 font-medium">Última atención:</span>
+              <span class="inline-flex items-center gap-1.5">
+                <lucide-icon [img]="icons.Clock" [strokeWidth]="iconStrokeWidth" class="w-3.5 h-3.5 text-purple-400"></lucide-icon>
+                <span>{{ formatearFechaCorta(clienta.ultimaAtencion) }}</span>
+              </span>
+            </div>
+
+            <!-- Indicador de apertura modal -->
+            <div class="hidden lg:flex lg:col-span-1 justify-end">
+              <span class="p-2 rounded-full bg-white/70 group-hover:bg-teal-400 text-purple-400 group-hover:text-white transition-all">
+                <lucide-icon [img]="icons.ChevronRight" [strokeWidth]="iconStrokeWidth" class="w-4 h-4"></lucide-icon>
+              </span>
+            </div>
+
+          </div>
+        }
+      </div>
+    }
+  </section>
+
+</section>
+
+<!-- ==================== 3. MODAL GLASSMORPHISM: HISTORIAL DE CLIENTA ==================== -->
+@if (clientaSeleccionada(); as clienta) {
+  <div
+    (click)="cerrarHistorial()"
+    class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/35 backdrop-blur-sm overflow-y-auto">
+    <div
+      (click)="$event.stopPropagation()"
+      class="w-full max-w-2xl bg-white/85 backdrop-blur-xl rounded-3xl p-6 sm:p-7 shadow-[0_8px_30px_rgb(0,0,0,0.12)] border border-white/60 space-y-5 my-8">
+
+      <!-- Cabecera del Modal -->
+      <div class="flex items-start justify-between gap-4">
+        <div class="flex items-center gap-3.5">
+          <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-purple-200/80 to-teal-100 text-purple-700 font-bold text-sm flex items-center justify-center shadow-inner">
+            {{ obtenerIniciales(clienta.nombre) }}
+          </div>
+          <div>
+            <span class="text-[11px] font-semibold uppercase tracking-widest text-purple-400">
+              Historial de Atención
+            </span>
+            <h3 class="text-lg font-semibold text-slate-800">
+              {{ clienta.nombre }}
+            </h3>
+            <p class="text-xs text-slate-500">
+              {{ clienta.numeroWhatsapp }} • Clienta desde {{ formatearFechaCorta(clienta.fechaRegistro) }}
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          (click)="cerrarHistorial()"
+          class="p-2 rounded-full bg-white/80 text-slate-400 hover:text-slate-700 transition-colors">
+          <lucide-icon [img]="icons.X" [strokeWidth]="iconStrokeWidth" class="w-4 h-4"></lucide-icon>
+        </button>
+      </div>
+
+      <!-- Resumen rápido en 3 píldoras -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div class="p-3.5 rounded-2xl bg-white/75 border border-purple-100/60">
+          <span class="block text-[10px] font-semibold uppercase tracking-wider text-purple-400">
+            Visitas Completadas
+          </span>
+          <span class="text-lg font-bold text-slate-800">
+            {{ clienta.visitasCompletadas }}
+          </span>
+        </div>
+
+        <div class="p-3.5 rounded-2xl bg-white/75 border border-purple-100/60">
+          <span class="block text-[10px] font-semibold uppercase tracking-wider text-purple-400">
+            Consumo Registrado
+          </span>
+          <span class="text-lg font-bold text-teal-700">
+            {{ formatearCOP(totalInvertidoClientaSeleccionada()) }}
+          </span>
+        </div>
+
+        <div
+          [ngClass]="clienta.cancelacionesPorRetraso > 0 ? 'bg-amber-50/90 border-amber-200' : 'bg-white/75 border-purple-100/60'"
+          class="p-3.5 rounded-2xl border">
+          <span class="block text-[10px] font-semibold uppercase tracking-wider text-purple-400">
+            Cancelaciones Retraso
+          </span>
+          <span
+            [class.text-amber-700]="clienta.cancelacionesPorRetraso > 0"
+            [class.text-slate-800]="clienta.cancelacionesPorRetraso === 0"
+            class="text-lg font-bold">
+            {{ clienta.cancelacionesPorRetraso }}
+          </span>
+        </div>
+      </div>
+
+      <!-- Lista de citas del historial -->
+      <div class="space-y-2.5 max-h-80 overflow-y-auto pr-1">
+        <h4 class="text-xs font-semibold uppercase tracking-wider text-purple-400">
+          Últimas Citas en Encantadas
+        </h4>
+
+        @if (clienta.historial.length === 0) {
+          <div class="p-6 rounded-2xl bg-white/60 border border-purple-100/50 text-center text-xs text-slate-400">
+            Esta clienta aún no tiene citas registradas en su historial.
+          </div>
+        } @else {
+          <div class="divide-y divide-purple-100/50 rounded-2xl bg-white/65 border border-purple-100/60 px-4">
+            @for (item of clienta.historial; track item.idCita) {
+              <div class="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div class="space-y-1">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-semibold text-slate-800">
+                      {{ item.nombreServicio }}
+                    </span>
+
+                    @if (item.estado === 'COMPLETADA') {
+                      <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-teal-100/80 text-teal-700">
+                        <lucide-icon [img]="icons.CheckCircle2" [strokeWidth]="iconStrokeWidth" class="w-3 h-3"></lucide-icon>
+                        Completada
+                      </span>
+                    } @else if (item.estado === 'CANCELADA_POR_RETRASO') {
+                      <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100/90 text-amber-800">
+                        <lucide-icon [img]="icons.AlertTriangle" [strokeWidth]="iconStrokeWidth" class="w-3 h-3 text-amber-500"></lucide-icon>
+                        Cancelada por retraso
+                      </span>
+                    } @else {
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-purple-100/80 text-purple-700">
+                        Confirmada
+                      </span>
+                    }
+                  </div>
+
+                  <p class="text-[11px] text-purple-400">
+                    {{ formatearFechaCorta(item.fecha) }} • {{ item.hora }} • Con {{ item.nombreEstilista }}
+                  </p>
+
+                  @if (item.observaciones) {
+                    <p class="text-[11px] text-slate-500 italic">
+                      "{{ item.observaciones }}"
+                    </p>
+                  }
+                </div>
+
+                <div class="text-right shrink-0">
+                  <span
+                    [class.text-slate-800]="item.estado === 'COMPLETADA'"
+                    [class.text-amber-600]="item.estado === 'CANCELADA_POR_RETRASO'"
+                    class="text-sm font-bold">
+                    {{ formatearCOP(item.valorCobrado) }}
+                  </span>
+                </div>
+              </div>
+            }
+          </div>
+        }
+      </div>
+
+      <!-- Footer acciones del Modal -->
+      <div class="pt-3 border-t border-purple-100/50 flex flex-wrap items-center justify-between gap-3">
+        <a
+          [href]="generarEnlaceWhatsapp(clienta.numeroWhatsapp, clienta.nombre)"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-teal-400 hover:bg-teal-500 text-white text-xs font-semibold shadow-sm transition-all">
+          <lucide-icon [img]="icons.MessageCircle" [strokeWidth]="iconStrokeWidth" class="w-4 h-4"></lucide-icon>
+          <span>Abrir Chat en WhatsApp</span>
+        </a>
+
+        <button
+          type="button"
+          (click)="cerrarHistorial()"
+          class="px-5 py-2.5 rounded-full bg-white/80 hover:bg-white text-slate-600 text-xs font-semibold transition-all">
+          Cerrar
+        </button>
+      </div>
+
+    </div>
+  </div>
+}
+
+<!-- ==================== 4. MODAL GLASSMORPHISM: NUEVA CLIENTA ==================== -->
+@if (modalNuevaAbierto()) {
+  <div
+    (click)="cerrarModalNuevaClienta()"
+    class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/30 backdrop-blur-sm">
+    <div
+      (click)="$event.stopPropagation()"
+      class="w-full max-w-md bg-white/85 backdrop-blur-xl rounded-3xl p-6 shadow-[0_8px_30px_rgb(0,0,0,0.12)] border border-white/60 space-y-5">
+
+      <div class="flex items-center justify-between">
+        <div>
+          <span class="text-[11px] font-semibold uppercase tracking-widest text-purple-400">
+            Registro Rápido
+          </span>
+          <h3 class="text-lg font-semibold text-slate-800">
+            Agregar Nueva Clienta
+          </h3>
+        </div>
+
+        <button
+          type="button"
+          (click)="cerrarModalNuevaClienta()"
+          class="p-2 rounded-full bg-white/80 text-slate-400 hover:text-slate-700">
+          <lucide-icon [img]="icons.X" [strokeWidth]="iconStrokeWidth" class="w-4 h-4"></lucide-icon>
+        </button>
+      </div>
+
+      <form [formGroup]="nuevaClientaForm" (ngSubmit)="guardarNuevaClienta()" class="space-y-4" novalidate>
+        <div>
+          <label class="block text-xs font-semibold text-purple-500 mb-1.5 pl-1">
+            Nombre Completo
+          </label>
+          <input
+            type="text"
+            formControlName="nombre"
+            placeholder="Ej. Natalia Echeverri"
+            class="w-full px-4 py-3 rounded-2xl bg-white/80 border border-purple-100/80 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-400" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-purple-500 mb-1.5 pl-1">
+            Número de WhatsApp
+          </label>
+          <input
+            type="text"
+            formControlName="numeroWhatsapp"
+            placeholder="+57 310 000 0000"
+            class="w-full px-4 py-3 rounded-2xl bg-white/80 border border-purple-100/80 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-400" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-purple-500 mb-1.5 pl-1">
+            Servicio de Interés
+          </label>
+          <select
+            formControlName="servicioFavorito"
+            class="w-full px-4 py-3 rounded-2xl bg-white/80 border border-purple-100/80 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-400">
+            <option value="Pestañas Volumen Ruso">Pestañas Volumen Ruso</option>
+            <option value="Lifting de Pestañas + Tinte">Lifting de Pestañas + Tinte</option>
+            <option value="Uñas Acrílicas Esculpidas">Uñas Acrílicas Esculpidas</option>
+            <option value="Manicure Semipermanente Spa">Manicure Semipermanente Spa</option>
+            <option value="Diseño &amp; Laminado de Cejas">Diseño &amp; Laminado de Cejas</option>
+          </select>
+        </div>
+
+        <div class="flex items-center justify-end gap-3 pt-2">
+          <button
+            type="button"
+            (click)="cerrarModalNuevaClienta()"
+            class="px-5 py-2.5 rounded-full bg-white/80 text-slate-600 text-xs font-semibold">
+            Cancelar
+          </button>
+          <button
+            type="submit"
+            class="px-5 py-2.5 rounded-full bg-teal-400 hover:bg-teal-500 text-white text-xs font-semibold shadow-sm">
+            Guardar Clienta
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}

@@ -15,16 +15,19 @@ import {
   X,
   Plus,
   LogOut,
-  LucideIconData
+  ExternalLink,
+  Smartphone
 } from 'lucide-angular';
 import { UiStateService } from '../../core/services/ui-state.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { UserRole } from '../../core/models/auth.model';
 
+export type NavIcon = typeof LayoutGrid;
+
 export interface NavItem {
   label: string;
   route: string;
-  icon: LucideIconData;
+  icon: NavIcon;
   roles: readonly UserRole[];
 }
 
@@ -54,7 +57,9 @@ export class DashboardLayoutComponent {
     Menu,
     X,
     Plus,
-    LogOut
+    LogOut,
+    ExternalLink,
+    Smartphone
   };
 
   readonly iconStrokeWidth = 1.5;
@@ -65,18 +70,6 @@ export class DashboardLayoutComponent {
       route: '/admin/dashboard',
       icon: LayoutGrid,
       roles: ['ADMIN']
-    },
-    {
-      label: 'Finanzas',
-      route: '/admin/finanzas',
-      icon: TrendingUp,
-      roles: ['ADMIN']
-    },
-    {
-      label: 'Bloqueos y Horarios',
-      route: '/admin/horarios',
-      icon: CalendarOff,
-      roles: ['ADMIN', 'ESTILISTA']
     },
     {
       label: 'Citas',
@@ -101,6 +94,18 @@ export class DashboardLayoutComponent {
       route: '/admin/equipo',
       icon: UserCheck,
       roles: ['ADMIN']
+    },
+    {
+      label: 'Finanzas',
+      route: '/admin/finanzas',
+      icon: TrendingUp,
+      roles: ['ADMIN']
+    },
+    {
+      label: 'Bloqueos y Horarios',
+      route: '/admin/horarios',
+      icon: CalendarOff,
+      roles: ['ADMIN', 'ESTILISTA']
     }
   ];
 

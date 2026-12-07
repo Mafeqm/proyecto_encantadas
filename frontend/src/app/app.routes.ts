@@ -2,9 +2,9 @@ import { Routes } from '@angular/router';
 import { DashboardLayoutComponent } from './layouts/dashboard-layout/dashboard-layout.component';
 import { DashboardHomeComponent } from './features/dashboard/dashboard-home.component';
 import { DashboardComponent } from './features/dashboard/dashboard.component';
-import { ClientasComponent } from './features/clientas/clientas.component';
+import { ClientsDirectoryComponent } from './features/clientas/clients-directory.component';
 import { ServiceCatalogComponent } from './features/servicios/service-catalog.component';
-import { EquipoComponent } from './features/equipo/equipo.component';
+import { TeamManagementComponent } from './features/equipo/team-management.component';
 import { ClientBookingComponent } from './features/booking/client-booking.component';
 import { LoginComponent } from './features/auth/login.component';
 import { StylistScheduleComponent } from './features/horarios/stylist-schedule.component';
@@ -63,7 +63,7 @@ export const routes: Routes = [
       },
       {
         path: 'clientas',
-        component: ClientasComponent,
+        component: ClientsDirectoryComponent,
         canActivate: [roleGuard(['ADMIN'])]
       },
       {
@@ -73,7 +73,7 @@ export const routes: Routes = [
       },
       {
         path: 'equipo',
-        component: EquipoComponent,
+        component: TeamManagementComponent,
         canActivate: [roleGuard(['ADMIN'])]
       }
     ]

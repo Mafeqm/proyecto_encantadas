@@ -5,7 +5,7 @@
   <div class="pointer-events-none fixed bottom-10 left-10 w-80 h-80 rounded-full bg-pink-200 blur-3xl opacity-30 -z-10"></div>
 
   <!-- ==================== 1. CABECERA & SELECTOR CONDICIONAL DE ESTILISTA ==================== -->
-  <section class="bg-white/60 backdrop-blur-md rounded-3xl p-5 sm:p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white/40 space-y-4">
+  <section class="bg-white/60 backdrop-blur-md rounded-3xl p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white/40 space-y-4">
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
       <div class="flex items-center gap-3.5">
         <div class="w-11 h-11 rounded-2xl bg-purple-500/10 text-purple-500 flex items-center justify-center shrink-0">
@@ -47,11 +47,7 @@
             <button
               type="button"
               (click)="seleccionarEstilista(est.id)"
-              [class.bg-teal-400]="estilistaActivaId() === est.id"
-              [class.text-white]="estilistaActivaId() === est.id"
-              [class.shadow-md]="estilistaActivaId() === est.id"
-              [class.bg-white/75]="estilistaActivaId() !== est.id"
-              [class.text-slate-700]="estilistaActivaId() !== est.id"
+              [ngClass]="estilistaActivaId() === est.id ? 'bg-teal-400 text-white shadow-md' : 'bg-white/75 text-slate-700'"
               class="shrink-0 flex items-center gap-2.5 pl-2 pr-4 py-2 rounded-full text-xs font-semibold transition-all duration-200">
               <img
                 [src]="est.avatarUrl"
@@ -66,7 +62,7 @@
   </section>
 
   <!-- ==================== 2. FORMULARIO RÁPIDO DE BLOQUEO (MOBILE-FIRST) ==================== -->
-  <section class="bg-white/60 backdrop-blur-md rounded-3xl p-5 sm:p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white/40 space-y-5">
+  <section class="bg-white/60 backdrop-blur-md rounded-3xl p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white/40 space-y-5">
     <div>
       <span class="text-[11px] font-semibold uppercase tracking-widest text-purple-400">
         Nuevo Bloqueo
@@ -151,11 +147,7 @@
             <button
               type="button"
               (click)="seleccionarAtajo(atajo)"
-              [class.bg-teal-400]="atajoSeleccionado() === atajo.codigo"
-              [class.text-white]="atajoSeleccionado() === atajo.codigo"
-              [class.shadow-md]="atajoSeleccionado() === atajo.codigo"
-              [class.bg-white/75]="atajoSeleccionado() !== atajo.codigo"
-              [class.text-slate-700]="atajoSeleccionado() !== atajo.codigo"
+              [ngClass]="atajoSeleccionado() === atajo.codigo ? 'bg-teal-400 text-white shadow-md' : 'bg-white/75 text-slate-700'"
               class="p-3 rounded-2xl text-left border border-white/60 transition-all duration-200 flex flex-col justify-between">
               <span class="text-xs font-semibold block">
                 {{ atajo.etiqueta }}
@@ -253,7 +245,7 @@
   </section>
 
   <!-- ==================== 3. LISTA DE BLOQUEOS ACTIVOS (ORDEN CRONOLÓGICO) ==================== -->
-  <section class="bg-white/60 backdrop-blur-md rounded-3xl p-5 sm:p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white/40 space-y-4">
+  <section class="bg-white/60 backdrop-blur-md rounded-3xl p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white/40 space-y-4">
     <div class="flex items-center justify-between">
       <div>
         <span class="text-[11px] font-semibold uppercase tracking-widest text-purple-400">

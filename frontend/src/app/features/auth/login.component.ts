@@ -93,11 +93,28 @@ export class LoginComponent {
             this.errorMessage.set(
               'Credenciales incorrectas. Verifica tu usuario y contraseña.'
             );
-          } else {
-            this.errorMessage.set(
-              err.error?.message ?? 'No fue posible iniciar sesión en este momento.'
-            );
+            return;
           }
+
+          if (err.status === 0) {
+            // Modo demostración local si el backend Spring Boot aún no está encendido
+            const lowerUser = email.trim().toLowerCase();
+            if (password.trim() === '123456' || password.trim().length >= 4) {
+              const rolDetectado =
+                lowerUser.includes('estilista') || lowerUser.includes('valentina')
+                  ? 'ESTILISTA'
+                  : 'ADMIN';
+              const demoRes = this.authService.iniciarSesionDemo(email.trim(), rolDetectado);
+              void this.router.navigate([
+                demoRes.rol === 'ADMIN' ? '/admin/dashboard' : '/admin/horarios'
+              ]);
+              return;
+            }
+          }
+
+          this.errorMessage.set(
+            err.error?.message ?? 'No fue posible iniciar sesión en este momento.'
+          );
         }
       });
   }

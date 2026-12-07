@@ -41,6 +41,16 @@ import {
   CrearBloqueoHorarioRequest
 } from '../../core/models/bloqueo-horario.model';
 
+export interface CitaAgendadaEjemplo {
+  id: number;
+  estilistaId: number;
+  fecha: string;
+  horaInicio: string;
+  horaFin: string;
+  nombreClienta: string;
+  nombreServicio: string;
+}
+
 export type AtajoBloqueo = 'MANANA' | 'TARDE' | 'TODO_EL_DIA' | 'PERSONALIZADO';
 
 export interface AtajoOpcion {
@@ -202,9 +212,54 @@ export class StylistScheduleComponent implements OnInit {
   readonly conflicto409Mensaje = signal<string | null>(null);
   readonly exitoMensaje = signal<string | null>(null);
   readonly eliminandoId = signal<number | null>(null);
+  private readonly backendConectado = signal<boolean>(true);
+
+  /** Citas de ejemplo para detectar colisiones en vista local si el backend está desconectado */
+  readonly citasAgendadasEjemplo = signal<CitaAgendadaEjemplo[]>([
+    {
+      id: 101,
+      estilistaId: 1,
+      fecha: this.fechaMinima,
+      horaInicio: '10:00',
+      horaFin: '11:30',
+      nombreClienta: 'Lucía Fernández',
+      nombreServicio: 'Pestañas Volumen Ruso'
+    },
+    {
+      id: 102,
+      estilistaId: 2,
+      fecha: this.fechaMinima,
+      horaInicio: '15:00',
+      horaFin: '16:30',
+      nombreClienta: 'Paula Andrea Gómez',
+      nombreServicio: 'Semipermanentes - Manos'
+    }
+  ]);
+
+  private readonly bloqueosLocales = signal<BloqueoHorario[]>([
+    {
+      id: 9001,
+      estilistaId: 1,
+      fecha: this.fechaMinima,
+      horaInicio: '13:00',
+      horaFin: '14:00',
+      motivo: 'Hora de almuerzo'
+    }
+  ]);
 
   /** Lista de bloqueos activos ordenada cronológicamente */
-  readonly bloqueosActivos = this.bloqueoService.bloqueosOrdenados;
+  readonly bloqueosActivos = computed<BloqueoHorario[]>(() => {
+    if (this.backendConectado()) {
+      return this.bloqueoService.bloqueosOrdenados();
+    }
+    const estId = this.estilistaActivaId();
+    return this.bloqueosLocales()
+      .filter(b => b.estilistaId === estId)
+      .sort((a, b) => {
+        const cmp = a.fecha.localeCompare(b.fecha);
+        return cmp !== 0 ? cmp : a.horaInicio.localeCompare(b.horaInicio);
+      });
+  });
 
   constructor() {
     /**
@@ -277,11 +332,20 @@ export class StylistScheduleComponent implements OnInit {
       motivo: motivo.trim() || 'Bloqueo de agenda operativa'
     };
 
+    const choqueEjemplo = this.buscarChoqueConCitaEjemplo(payload);
+    if (choqueEjemplo && !this.backendConectado()) {
+      this.conflicto409Mensaje.set(
+        `Conflicto de horario: ${choqueEjemplo.nombreClienta} tiene una cita de ${choqueEjemplo.nombreServicio} de ${this.formatearHora12(choqueEjemplo.horaInicio)} a ${this.formatearHora12(choqueEjemplo.horaFin)}.`
+      );
+      return;
+    }
+
     this.bloqueoService
       .crear(payload)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
+          this.backendConectado.set(true);
           this.exitoMensaje.set(
             `Horario bloqueado (${horaInicio} - ${horaFin}). Esas horas ya no aparecerán disponibles para las clientas.`
           );
@@ -294,11 +358,33 @@ export class StylistScheduleComponent implements OnInit {
               err.error?.message ??
                 'No es posible bloquear esta franja porque ya existen citas agendadas con clientas en ese horario.'
             );
-          } else {
-            this.conflicto409Mensaje.set(
-              err.error?.message ?? 'Ocurrió un error al intentar guardar el bloqueo de horario.'
-            );
+            return;
           }
+
+          if (err.status === 0) {
+            this.backendConectado.set(false);
+            if (choqueEjemplo) {
+              this.conflicto409Mensaje.set(
+                `Conflicto de horario: ${choqueEjemplo.nombreClienta} tiene una cita de ${choqueEjemplo.nombreServicio} de ${this.formatearHora12(choqueEjemplo.horaInicio)} a ${this.formatearHora12(choqueEjemplo.horaFin)}.`
+              );
+              return;
+            }
+            const nuevoLocal: BloqueoHorario = {
+              id: Date.now(),
+              ...payload
+            };
+            this.bloqueosLocales.update(lista => [...lista, nuevoLocal]);
+            this.exitoMensaje.set(
+              `Horario bloqueado (${horaInicio} - ${horaFin}) en agenda local.`
+            );
+            this.bloqueoForm.patchValue({ motivo: '' });
+            setTimeout(() => this.exitoMensaje.set(null), 4500);
+            return;
+          }
+
+          this.conflicto409Mensaje.set(
+            err.error?.message ?? 'Ocurrió un error al intentar guardar el bloqueo de horario.'
+          );
         }
       });
   }
@@ -306,6 +392,16 @@ export class StylistScheduleComponent implements OnInit {
   eliminarBloqueo(bloqueo: BloqueoHorario): void {
     this.eliminandoId.set(bloqueo.id);
     this.conflicto409Mensaje.set(null);
+
+    if (!this.backendConectado()) {
+      this.bloqueosLocales.update(lista => lista.filter(b => b.id !== bloqueo.id));
+      this.eliminandoId.set(null);
+      this.exitoMensaje.set(
+        'Bloqueo eliminado. Las horas han sido liberadas nuevamente en la vista pública.'
+      );
+      setTimeout(() => this.exitoMensaje.set(null), 4000);
+      return;
+    }
 
     this.bloqueoService
       .eliminar(bloqueo.id)
@@ -358,10 +454,27 @@ export class StylistScheduleComponent implements OnInit {
       .listarPorEstilista(estilistaId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        error: () => {
-          // Mantiene la lista reactiva actual si la red no está disponible
+        next: () => {
+          this.backendConectado.set(true);
+        },
+        error: (err: HttpErrorResponse) => {
+          if (err.status === 0) {
+            this.backendConectado.set(false);
+          }
         }
       });
+  }
+
+  private buscarChoqueConCitaEjemplo(
+    bloqueo: CrearBloqueoHorarioRequest
+  ): CitaAgendadaEjemplo | undefined {
+    return this.citasAgendadasEjemplo().find(
+      cita =>
+        cita.estilistaId === bloqueo.estilistaId &&
+        cita.fecha === bloqueo.fecha &&
+        bloqueo.horaInicio < cita.horaFin &&
+        bloqueo.horaFin > cita.horaInicio
+    );
   }
 
   private generarIntervalos30Min(): string[] {

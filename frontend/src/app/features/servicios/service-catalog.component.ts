@@ -53,6 +53,102 @@ const MAX_FOTOS = 5;
 const MAX_TAMANO_BYTES = 5 * 1024 * 1024;
 const MIME_PERMITIDOS: readonly string[] = ['image/jpeg', 'image/png', 'image/webp'];
 
+const SERVICIOS_MUESTRA: Servicio[] = [
+  {
+    id: 1,
+    categoria: 'Pestañas',
+    nombreServicio: 'Pestañas Volumen Ruso',
+    tipoAplicacion: 'Inicial',
+    precio: 145000,
+    duracionMinutos: 120,
+    activo: true,
+    imagenesUrls: [
+      'https://images.unsplash.com/photo-1583001931096-959e9a1a6223?auto=format&fit=crop&w=700&q=80',
+      'https://images.unsplash.com/photo-1512496015851-a90fb38ba796?auto=format&fit=crop&w=700&q=80',
+      'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?auto=format&fit=crop&w=700&q=80'
+    ],
+    imagenPrincipalUrl:
+      'https://images.unsplash.com/photo-1583001931096-959e9a1a6223?auto=format&fit=crop&w=700&q=80'
+  },
+  {
+    id: 2,
+    categoria: 'Pestañas',
+    nombreServicio: 'Lifting de Pestañas + Tinte',
+    tipoAplicacion: 'Único',
+    precio: 85000,
+    duracionMinutos: 60,
+    activo: true,
+    imagenesUrls: [
+      'https://images.unsplash.com/photo-1516975080664-ed2fc6a32937?auto=format&fit=crop&w=700&q=80',
+      'https://images.unsplash.com/photo-1596462502278-27bfdc403348?auto=format&fit=crop&w=700&q=80'
+    ],
+    imagenPrincipalUrl:
+      'https://images.unsplash.com/photo-1516975080664-ed2fc6a32937?auto=format&fit=crop&w=700&q=80'
+  },
+  {
+    id: 3,
+    categoria: 'Uñas',
+    nombreServicio: 'Uñas Acrílicas Esculpidas',
+    tipoAplicacion: 'Inicial',
+    precio: 120000,
+    duracionMinutos: 105,
+    activo: true,
+    imagenesUrls: [
+      'https://images.unsplash.com/photo-1604654894610-df63bc536371?auto=format&fit=crop&w=700&q=80',
+      'https://images.unsplash.com/photo-1632345031435-8727f6897d53?auto=format&fit=crop&w=700&q=80',
+      'https://images.unsplash.com/photo-1519014816548-bf5fe059798b?auto=format&fit=crop&w=700&q=80',
+      'https://images.unsplash.com/photo-1610992015732-2449b76344bc?auto=format&fit=crop&w=700&q=80'
+    ],
+    imagenPrincipalUrl:
+      'https://images.unsplash.com/photo-1604654894610-df63bc536371?auto=format&fit=crop&w=700&q=80'
+  },
+  {
+    id: 4,
+    categoria: 'Uñas',
+    nombreServicio: 'Manicure Semipermanente Spa',
+    tipoAplicacion: 'Retoque',
+    precio: 65000,
+    duracionMinutos: 60,
+    activo: true,
+    imagenesUrls: [
+      'https://images.unsplash.com/photo-1632345031435-8727f6897d53?auto=format&fit=crop&w=700&q=80',
+      'https://images.unsplash.com/photo-1604654894610-df63bc536371?auto=format&fit=crop&w=700&q=80'
+    ],
+    imagenPrincipalUrl:
+      'https://images.unsplash.com/photo-1632345031435-8727f6897d53?auto=format&fit=crop&w=700&q=80'
+  },
+  {
+    id: 5,
+    categoria: 'Cejas y Rostro',
+    nombreServicio: 'Diseño & Laminado de Cejas',
+    tipoAplicacion: 'Único',
+    precio: 75000,
+    duracionMinutos: 45,
+    activo: true,
+    imagenesUrls: [
+      'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?auto=format&fit=crop&w=700&q=80',
+      'https://images.unsplash.com/photo-1570172619644-dfd03ed5d881?auto=format&fit=crop&w=700&q=80',
+      'https://images.unsplash.com/photo-1487412947147-5cebf100ffc2?auto=format&fit=crop&w=700&q=80'
+    ],
+    imagenPrincipalUrl:
+      'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?auto=format&fit=crop&w=700&q=80'
+  },
+  {
+    id: 6,
+    categoria: 'Cejas y Rostro',
+    nombreServicio: 'Retoque Micropigmentación Cejas',
+    tipoAplicacion: 'Retoque',
+    precio: 160000,
+    duracionMinutos: 90,
+    activo: true,
+    imagenesUrls: [
+      'https://images.unsplash.com/photo-1487412947147-5cebf100ffc2?auto=format&fit=crop&w=700&q=80'
+    ],
+    imagenPrincipalUrl:
+      'https://images.unsplash.com/photo-1487412947147-5cebf100ffc2?auto=format&fit=crop&w=700&q=80'
+  }
+];
+
 @Component({
   selector: 'app-service-catalog',
   standalone: true,
@@ -107,11 +203,17 @@ export class ServiceCatalogComponent implements OnInit {
     'Único'
   ];
 
+  readonly backendConectado = signal<boolean>(true);
+  readonly serviciosMuestra = signal<Servicio[]>(SERVICIOS_MUESTRA);
   readonly categoriaFiltro = signal<CategoriaFiltroServicio>('Todas');
+
+  readonly catalogoActivo = computed<Servicio[]>(() =>
+    this.backendConectado() ? this.servicioApi.servicios() : this.serviciosMuestra()
+  );
 
   readonly serviciosFiltrados = computed<Servicio[]>(() => {
     const filtro = this.categoriaFiltro();
-    const todos = this.servicioApi.servicios();
+    const todos = this.catalogoActivo();
     if (filtro === 'Todas') {
       return todos;
     }
@@ -139,11 +241,18 @@ export class ServiceCatalogComponent implements OnInit {
       .cargarCatalogo(true)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        error: () => {
-          this.mostrarToast(
-            'error',
-            'No se pudo cargar el catálogo de servicios desde el servidor.'
-          );
+        next: () => {
+          this.backendConectado.set(true);
+        },
+        error: (err: HttpErrorResponse) => {
+          if (err.status === 0) {
+            this.backendConectado.set(false);
+          } else {
+            this.mostrarToast(
+              'error',
+              'No se pudo cargar el catálogo de servicios desde el servidor.'
+            );
+          }
         }
       });
 
@@ -196,6 +305,15 @@ export class ServiceCatalogComponent implements OnInit {
     this.modalAbierto.set(false);
     this.servicioEditandoId.set(null);
     this.avisoFotos.set(null);
+  }
+
+  onIntentarAgregarFotos(event: Event): void {
+    if (this.fotosEditor().length >= MAX_FOTOS) {
+      event.preventDefault();
+      this.avisoFotos.set(
+        `Límite alcanzado (${MAX_FOTOS}/${MAX_FOTOS}). Elimina una fotografía para poder agregar otra.`
+      );
+    }
   }
 
   onSeleccionarArchivos(event: Event): void {
@@ -294,8 +412,46 @@ export class ServiceCatalogComponent implements OnInit {
       return;
     }
 
-    const formData = this.construirFormData(fotos);
+    const formValue = this.servicioForm.getRawValue();
     const editandoId = this.servicioEditandoId();
+
+    if (!this.backendConectado()) {
+      const urls = fotos.map(f => f.previewUrl);
+      const servicioLocal: Servicio = {
+        id: editandoId ?? Date.now(),
+        nombreServicio: formValue.nombreServicio.trim(),
+        categoria: formValue.categoria,
+        tipoAplicacion: formValue.tipoAplicacion,
+        duracionMinutos: Number(formValue.duracionMinutos),
+        precio: Number(formValue.precio),
+        activo: true,
+        imagenesUrls: urls,
+        imagenPrincipalUrl: urls[0]
+      };
+
+      if (editandoId === null) {
+        this.serviciosMuestra.update(lista => [servicioLocal, ...lista]);
+      } else {
+        this.serviciosMuestra.update(lista =>
+          lista.map(s => (s.id === editandoId ? servicioLocal : s))
+        );
+      }
+
+      // Evitamos revocar blob URLs persistidas en la vista previa local
+      this.fotosEditor.set([]);
+      this.modalAbierto.set(false);
+      this.servicioEditandoId.set(null);
+      this.avisoFotos.set(null);
+      this.mostrarToast(
+        'success',
+        editandoId === null
+          ? `Servicio "${servicioLocal.nombreServicio}" creado con ${urls.length} foto(s).`
+          : `Servicio "${servicioLocal.nombreServicio}" actualizado correctamente.`
+      );
+      return;
+    }
+
+    const formData = this.construirFormData(fotos);
 
     const peticion$ =
       editandoId === null
@@ -329,6 +485,16 @@ export class ServiceCatalogComponent implements OnInit {
   }
 
   confirmarEliminar(servicio: Servicio): void {
+    if (!this.backendConectado()) {
+      this.serviciosMuestra.update(lista => lista.filter(s => s.id !== servicio.id));
+      this.confirmarEliminarId.set(null);
+      this.mostrarToast(
+        'success',
+        `Servicio "${servicio.nombreServicio}" eliminado del catálogo local.`
+      );
+      return;
+    }
+
     this.servicioApi
       .eliminarServicio(servicio.id)
       .pipe(takeUntilDestroyed(this.destroyRef))

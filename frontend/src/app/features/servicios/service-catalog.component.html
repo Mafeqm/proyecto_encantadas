@@ -2,8 +2,7 @@
 @if (toast(); as notificacion) {
   <div class="fixed top-4 right-4 left-4 sm:left-auto sm:w-96 z-50">
     <div
-      [class.border-teal-300/70]="notificacion.tipo === 'success'"
-      [class.border-amber-300/80]="notificacion.tipo === 'error'"
+      [ngClass]="notificacion.tipo === 'success' ? 'border-teal-300/70' : 'border-amber-300/80'"
       class="bg-white/85 backdrop-blur-md rounded-2xl p-4 shadow-[0_8px_30px_rgb(0,0,0,0.08)] border flex items-start gap-3">
       <div
         [class.bg-teal-100]="notificacion.tipo === 'success'"
@@ -69,11 +68,7 @@
           <button
             type="button"
             (click)="categoriaFiltro.set(cat)"
-            [class.bg-teal-400]="categoriaFiltro() === cat"
-            [class.text-white]="categoriaFiltro() === cat"
-            [class.shadow-md]="categoriaFiltro() === cat"
-            [class.bg-white/75]="categoriaFiltro() !== cat"
-            [class.text-slate-600]="categoriaFiltro() !== cat"
+            [ngClass]="categoriaFiltro() === cat ? 'bg-teal-400 text-white shadow-md' : 'bg-white/75 text-slate-600'"
             class="px-4 py-2 rounded-full text-xs font-semibold transition-all duration-200">
             {{ cat }}
           </button>
@@ -312,17 +307,28 @@
         <div class="p-4 rounded-2xl bg-white/60 border border-purple-100/80 space-y-3.5">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
-              <span class="text-xs font-semibold text-slate-800 block">
-                Galería del Servicio ({{ fotosEditor().length }}/5 fotos)
-              </span>
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-semibold text-slate-800 block">
+                  Galería del Servicio ({{ fotosEditor().length }}/5 fotos)
+                </span>
+                @if (fotosEditor().length === 0) {
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100/90 text-amber-800">
+                    Mínimo 1
+                  </span>
+                } @else if (fotosEditor().length >= 5) {
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100/90 text-amber-800">
+                    Máximo 5/5
+                  </span>
+                }
+              </div>
               <span class="text-[11px] text-purple-400">
                 Mínimo 1, máximo 5 fotos (JPEG, PNG, WEBP • máx. 5 MB c/u). La #1 es la foto principal.
               </span>
             </div>
 
             <label
-              [class.opacity-50]="fotosEditor().length >= 5"
-              [class.pointer-events-none]="fotosEditor().length >= 5"
+              (click)="onIntentarAgregarFotos($event)"
+              [class.opacity-60]="fotosEditor().length >= 5"
               class="cursor-pointer inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-teal-400/15 hover:bg-teal-400 text-teal-700 hover:text-white text-xs font-semibold transition-all shrink-0">
               <lucide-icon [img]="icons.ImagePlus" [strokeWidth]="iconStrokeWidth" class="w-4 h-4"></lucide-icon>
               <span>Agregar Fotos</span>

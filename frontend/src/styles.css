@@ -7,6 +7,16 @@
     background-color: #FDFBF7;
     color: #334155;
     font-family: 'Plus Jakarta Sans', Inter, system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
   }
 }
 
+@layer components {
+  .encantadas-glass-card {
+    @apply bg-white/60 backdrop-blur-md rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white/40;
+  }
+
+  .encantadas-cta-teal {
+    @apply bg-teal-400 hover:bg-teal-500 text-white font-semibold rounded-full shadow-teal-glow transition-all duration-200;
+  }
+}

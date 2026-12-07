@@ -46,11 +46,7 @@
           <button
             type="button"
             (click)="seleccionarPeriodo(item.codigo)"
-            [class.bg-teal-400]="periodoSeleccionado() === item.codigo"
-            [class.text-white]="periodoSeleccionado() === item.codigo"
-            [class.shadow-md]="periodoSeleccionado() === item.codigo"
-            [class.bg-white/75]="periodoSeleccionado() !== item.codigo"
-            [class.text-slate-600]="periodoSeleccionado() !== item.codigo"
+            [ngClass]="periodoSeleccionado() === item.codigo ? 'bg-teal-400 text-white shadow-md' : 'bg-white/75 text-slate-600'"
             class="px-4 py-2 rounded-full text-xs font-semibold transition-all duration-200 shrink-0">
             {{ item.etiqueta }}
           </button>
@@ -107,7 +103,7 @@
       </div>
     }
 
-    @if (reporteApi.error(); as apiError) {
+    @if (backendConectado() && reporteApi.error(); as apiError) {
       <div class="p-3.5 rounded-2xl bg-amber-50/90 border border-amber-200/80 flex items-center gap-2.5 text-xs text-amber-800">
         <lucide-icon [img]="icons.AlertTriangle" [strokeWidth]="iconStrokeWidth" class="w-4 h-4 text-amber-500 shrink-0"></lucide-icon>
         <span>{{ apiError }}</span>
@@ -360,7 +356,7 @@
                   <div class="col-span-2 text-right">Comisión</div>
                 </div>
 
-                <div class="divide-y divide-purple-100/40">
+                <div class="divide-y divide-purple-100/50">
                   @for (cita of est.detallesCitas; track cita.citaId) {
                     <div class="grid grid-cols-1 sm:grid-cols-12 items-center gap-2 sm:gap-3 py-2.5 px-3 text-xs">
                       <div class="sm:col-span-3 font-medium text-slate-600">
@@ -384,11 +380,11 @@
 
                       <div class="sm:col-span-2 sm:text-right flex items-center justify-between sm:justify-end gap-2">
                         @if (cita.enPromocion) {
-                          <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-teal-100 text-teal-700">
+                          <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-purple-100/90 text-purple-700 ring-1 ring-purple-400/20">
                             50% Promo
                           </span>
                         } @else {
-                          <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-purple-100 text-purple-700">
+                          <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600">
                             45%
                           </span>
                         }

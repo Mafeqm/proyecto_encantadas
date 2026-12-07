@@ -29,9 +29,10 @@ module.exports = {
       boxShadow: {
         'soft': '0 8px 30px rgb(0, 0, 0, 0.04)',
         'soft-lg': '0 12px 40px rgb(0, 0, 0, 0.06)',
-        'teal-glow': '0 8px 20px -4px rgba(20, 184, 166, 0.35)',
+        'teal-glow': '0 10px 25px -5px rgba(45, 212, 191, 0.45)',
       },
       borderRadius: {
+        '3xl': '1.5rem',
         '4xl': '2rem',
         '5xl': '2.5rem',
       },
@@ -42,4 +43,3 @@ module.exports = {
   },
   plugins: [],
 };
-

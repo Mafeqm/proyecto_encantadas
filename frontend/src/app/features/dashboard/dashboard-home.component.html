@@ -2,8 +2,7 @@
 @if (toast(); as notificacion) {
   <div class="fixed top-4 right-4 left-4 sm:left-auto sm:w-96 z-50">
     <div
-      [class.border-teal-300/70]="notificacion.tipo === 'success'"
-      [class.border-amber-300/80]="notificacion.tipo === 'error'"
+      [ngClass]="notificacion.tipo === 'success' ? 'border-teal-300/70' : 'border-amber-300/80'"
       class="bg-white/85 backdrop-blur-md rounded-2xl p-4 shadow-[0_8px_30px_rgb(0,0,0,0.08)] border flex items-start gap-3">
       <div
         [class.bg-teal-100]="notificacion.tipo === 'success'"
@@ -43,7 +42,7 @@
           Actividad Diaria
         </span>
         <h2 class="text-base font-medium text-slate-600 mt-1">
-          Reservas del Día ({{ selectedDate() }})
+          Reservas de Hoy ({{ selectedDate() }})
         </h2>
       </div>
 
@@ -70,7 +69,7 @@
             [strokeWidth]="iconStrokeWidth"
             class="w-3.5 h-3.5">
           </lucide-icon>
-          Agenda activa
+          {{ variacionReservas() }}
         </span>
       </div>
     }
@@ -182,9 +181,9 @@
         </div>
 
         <!-- Filas de Citas del Día -->
-        <div class="divide-y divide-purple-100/50">
+        <div>
           @for (cita of citasDelDia(); track cita.id) {
-            <div class="grid grid-cols-1 sm:grid-cols-12 items-center gap-3 sm:gap-4 py-4 px-3 rounded-2xl hover:bg-white/50 transition-colors">
+            <div class="grid grid-cols-1 sm:grid-cols-12 items-center gap-3 sm:gap-4 py-4 px-3 rounded-2xl hover:bg-white/50 transition-colors border-b border-purple-100/50 last:border-b-0">
 
               <!-- Columna 1: Hora y duración -->
               <div class="sm:col-span-2 flex sm:flex-col items-baseline sm:items-start justify-between">
@@ -196,14 +195,20 @@
                 </span>
               </div>
 
-              <!-- Columna 2: Clienta y Estilista -->
-              <div class="sm:col-span-3 min-w-0">
-                <p class="text-sm font-semibold text-slate-800 truncate">
-                  {{ cita.nombreClienta }}
-                </p>
-                <span class="text-xs text-slate-400 block truncate">
-                  Esp: {{ cita.nombreEstilista }}
-                </span>
+              <!-- Columna 2: Clienta + Avatar y Nombre de Estilista -->
+              <div class="sm:col-span-3 flex items-center gap-3 min-w-0">
+                <img
+                  [src]="getAvatarEstilista(cita.nombreEstilista)"
+                  [alt]="cita.nombreEstilista"
+                  class="w-9 h-9 rounded-full object-cover ring-2 ring-white shadow-sm shrink-0" />
+                <div class="min-w-0">
+                  <p class="text-sm font-semibold text-slate-800 truncate">
+                    {{ cita.nombreClienta }}
+                  </p>
+                  <span class="text-xs text-slate-400 block truncate">
+                    {{ cita.nombreEstilista }}
+                  </span>
+                </div>
               </div>
 
               <!-- Columna 3: Servicio y Precio COP -->
@@ -335,20 +340,15 @@
             <button
               type="button"
               (click)="seleccionarDia(dia)"
-              [class.bg-teal-400]="selectedDate() === dia.fechaIso"
-              [class.text-white]="selectedDate() === dia.fechaIso"
-              [class.font-semibold]="selectedDate() === dia.fechaIso"
-              [class.shadow-md]="selectedDate() === dia.fechaIso"
-              [class.text-slate-700]="selectedDate() !== dia.fechaIso"
-              [class.hover:bg-white/80]="selectedDate() !== dia.fechaIso"
+              [ngClass]="selectedDay() === dia.numero ? 'bg-teal-400 text-white font-semibold shadow-md' : 'text-slate-700 hover:bg-white/80'"
               class="relative w-9 h-9 mx-auto rounded-full flex flex-col items-center justify-center text-xs transition-all duration-200">
               <span>{{ dia.numero }}</span>
 
               @if (dia.tieneCitas) {
                 <span
-                  [class.bg-white]="selectedDate() === dia.fechaIso"
-                  [class.bg-amber-400]="selectedDate() !== dia.fechaIso && dia.tipoIndicador === 'amber'"
-                  [class.bg-teal-400]="selectedDate() !== dia.fechaIso && dia.tipoIndicador === 'teal'"
+                  [class.bg-white]="selectedDay() === dia.numero"
+                  [class.bg-amber-400]="selectedDay() !== dia.numero && dia.tipoIndicador === 'amber'"
+                  [class.bg-teal-400]="selectedDay() !== dia.numero && dia.tipoIndicador === 'teal'"
                   class="w-1 h-1 rounded-full mt-0.5">
                 </span>
               }
@@ -386,7 +386,7 @@
             Stylists Today
           </span>
           <h2 class="text-lg font-semibold text-slate-800 mt-0.5">
-            Estado de Estilistas
+            Estilistas Hoy
           </h2>
         </div>
 
@@ -456,7 +456,7 @@
             Tendencias del Estudio
           </span>
           <h2 class="text-lg font-semibold text-slate-800 mt-0.5">
-            Servicios Más Solicitados
+            Servicios Populares
           </h2>
         </div>
 
